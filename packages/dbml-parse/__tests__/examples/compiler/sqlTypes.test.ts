@@ -51,6 +51,12 @@ describe('sqlTypes', () => {
       expect(isIntegerType('INT UNSIGNED')).toBe(true);
       expect(isIntegerType('BigInt')).toBe(true);
     });
+
+    it('should normalize extra whitespace', () => {
+      expect(isIntegerType('int   unsigned')).toBe(true);
+      expect(isIntegerType('  int  unsigned  ')).toBe(true);
+      expect(isIntegerType('bigint\tunsigned')).toBe(true);
+    });
   });
 
   describe('isFloatType', () => {
@@ -96,6 +102,12 @@ describe('sqlTypes', () => {
       expect(isFloatType('float4', 'snowflake')).toBe(true);
       expect(isFloatType('float8', 'snowflake')).toBe(true);
       expect(isFloatType('double precision', 'snowflake')).toBe(true);
+    });
+
+    it('should normalize extra whitespace', () => {
+      expect(isFloatType('double   precision')).toBe(true);
+      expect(isFloatType('  float   unsigned  ')).toBe(true);
+      expect(isFloatType('double\tprecision\tunsigned')).toBe(true);
     });
   });
 
