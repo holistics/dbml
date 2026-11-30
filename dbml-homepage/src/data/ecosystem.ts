@@ -290,4 +290,14 @@ export const communityProjects: EcosystemItem[] = [
     author: 'Scafoldr',
     categories: ['from-dbml'],
   },
+  {
+    name: 'dbml.db',
+    description:
+      'DBML for AI agents: validate, lint, format and convert DBML and SQL over an MCP server, an HTTP API and a CLI. Free, deterministic, no account.',
+    href: 'https://dbml.db.pit.world',
+    repo: 'profullstack/dbml.db',
+    language: 'JavaScript',
+    author: 'Profullstack',
+    categories: ['to-dbml', 'from-dbml'],
+  },
 ];
