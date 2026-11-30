@@ -1,0 +1,11 @@
+Table tablename {
+  id "int unsigned" [pk, increment]
+  idOtherTable "int unsigned"
+  score "float unsigned"
+  somedata varchar(32)
+}
+
+Records tablename(idOtherTable, somedata) {
+  10, 'sample1'
+  20, 'sample2'
+}
