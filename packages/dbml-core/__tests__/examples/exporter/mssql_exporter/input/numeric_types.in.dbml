@@ -1,0 +1,10 @@
+Table products {
+  id integer [pk]
+  quantity smallint
+  price money
+  discount smallmoney
+}
+
+Records products(quantity, price, discount) {
+  100, 29.99, 5.00
+}

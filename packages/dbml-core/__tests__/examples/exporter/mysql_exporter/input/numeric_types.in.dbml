@@ -1,0 +1,12 @@
+Table products {
+  id "int unsigned" [pk, increment]
+  quantity "mediumint unsigned"
+  price "decimal unsigned"
+  weight "double precision"
+  rating "float unsigned"
+  code "fixed"
+}
+
+Records products(quantity, price, weight, rating, code) {
+  100, 29.99, 1.5, 4.5, 123.45
+}
