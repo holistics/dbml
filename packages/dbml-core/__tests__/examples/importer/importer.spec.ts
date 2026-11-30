@@ -92,6 +92,7 @@ describe('@dbml/core - importer string defaults', () => {
   });
 
   test('postgres comment keeps a doubled quote once', () => {
+    // SQL 'a''''b' is the string a''b (two single quotes), which in DBML triple-quoted note becomes '''a\'\' b'''
     const sql = "CREATE TABLE t (id int); COMMENT ON TABLE t IS 'a''''b';";
     expect(importer.import(sql, 'postgres')).toContain("Note: '''a\\'\\'b'''");
   });

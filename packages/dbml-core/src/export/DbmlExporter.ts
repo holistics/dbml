@@ -107,6 +107,7 @@ class DbmlExporter {
               break;
 
             case 'string': {
+              // Escape backslashes before quotes so a literal \' doesn't become \\\'
               const strValue = String(field.dbdefault.value).replaceAll('\\', '\\\\').replaceAll('\'', '\\\'');
               const quote = strValue.includes('\n') ? '\'\'\'' : '\'';
               value += `${quote}${strValue}${quote}`;

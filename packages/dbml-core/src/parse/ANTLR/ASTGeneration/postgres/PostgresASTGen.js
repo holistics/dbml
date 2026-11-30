@@ -1021,6 +1021,7 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
     const value = ctx.getChild(0).getText();
     const inner = value.slice(1, value.length - 1);
     // A quote inside a standard string is written twice
+    // TODO: decode backslash escapes for EscapeStringConstant (E'...')
     return ctx.StringConstant() ? inner.replace(/''/g, '\'') : inner;
   }
 

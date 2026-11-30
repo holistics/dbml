@@ -69,7 +69,7 @@ class MySQLExporter {
         const _enum = model.enums[field.enumId];
         line = `\`${field.name}\` ENUM (`;
         const enumValues = _enum.valueIds.map((valueId) => {
-          return `'${model.enumValues[valueId].name.replace(/'/g, "''")}'`;
+          return `'${model.enumValues[valueId].name.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
         });
         line += `${enumValues.join(', ')})`;
       } else {
@@ -114,7 +114,8 @@ class MySQLExporter {
           if (field.dbdefault.type === 'expression') {
             line += ` DEFAULT (${field.dbdefault.value})`;
           } else if (field.dbdefault.type === 'string') {
-            line += ` DEFAULT '${field.dbdefault.value.replace(/'/g, "''").replace(/\\/g, '\\\\')}'`;
+            // Escape backslashes first, then quotes, so a literal \' doesn't become \\''
+            line += ` DEFAULT '${field.dbdefault.value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
           } else {
             line += ` DEFAULT ${field.dbdefault.value}`;
           }
