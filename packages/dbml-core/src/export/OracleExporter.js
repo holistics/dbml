@@ -18,6 +18,7 @@ import {
   parseIsoDatetime,
   shouldPrintSchema,
 } from './utils';
+import OracleSqlASTGen from '../parse/ANTLR/ASTGeneration/oraclesql/OracleSQLASTGen';
 
 class OracleExporter {
   static exportRecords (model) {
@@ -59,13 +60,13 @@ class OracleExporter {
             return `TO_TIMESTAMP('${formattedDatetime}', 'YYYY-MM-DD HH24:MI:SS.FF3')`;
           }
           // Fallback to quoted string if parsing fails
-          return `'${val.value.replace(/'/g, "''")}'`;
+          return OracleSqlASTGen.quoteString(val.value);
         }
 
-        if (isStringType(val.type)) return `'${val.value.replace(/'/g, "''")}'`;
+        if (isStringType(val.type)) return OracleSqlASTGen.quoteString(val.value);
         if (isBinaryType(val.type)) return `HEXTORAW('${val.value}')`;
         // Unknown type - use CAST
-        return `CAST('${val.value.replace(/'/g, "''")}' AS ${val.type})`;
+        return `CAST(${OracleSqlASTGen.quoteString(val.value)} AS ${val.type})`;
       };
 
       // Build the INSERT ALL statement for multiple rows
@@ -133,7 +134,7 @@ class OracleExporter {
 
         const enumValues = _enum.valueIds.map((valueId) => {
           const value = model.enumValues[valueId];
-          return `'${value.name.replace(/'/g, "''")}'`;
+          return OracleSqlASTGen.quoteString(value.name);
         });
 
         const enumString = enumValues.join(', ');
@@ -164,7 +165,7 @@ class OracleExporter {
 
         if (!isNullDefault) {
           if (cloneField.dbdefault.type === 'string') {
-            line += ` DEFAULT '${cloneField.dbdefault.value.replace(/'/g, "''")}'`;
+            line += ` DEFAULT ${OracleSqlASTGen.quoteString(cloneField.dbdefault.value)}`;
           } else {
             line += ` DEFAULT ${cloneField.dbdefault.value}`;
           }
@@ -517,12 +518,12 @@ class OracleExporter {
 
       switch (comment.type) {
         case 'table': {
-          line += ` TABLE ${tableName} IS '${table.note.replace(/'/g, '\'\'')}'`;
+          line += ` TABLE ${tableName} IS ${OracleSqlASTGen.quoteString(table.note)}`;
           break;
         }
         case 'column': {
           const field = model.fields[comment.fieldId];
-          line += ` COLUMN ${tableName}.${escapeObjectName(field.name, 'oracle')} IS '${field.note.replace(/'/g, '\'\'')}'`;
+          line += ` COLUMN ${tableName}.${escapeObjectName(field.name, 'oracle')} IS ${OracleSqlASTGen.quoteString(field.note)}`;
           break;
         }
         default:

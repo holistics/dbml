@@ -4,17 +4,25 @@ import MySQLParserVisitor from '../../parsers/mysql/MySqlParserVisitor';
 import MySqlLexer from '../../parsers/mysql/MySqlLexer';
 import MySqlParser from '../../parsers/mysql/MySqlParser';
 import {
-  Endpoint, Enum, Field, Index, Ref, Table,
-  TableRecord,
+  Endpoint, Enum, Field, Index, Ref, Table, TableRecord,
 } from '../AST';
 import {
-  COLUMN_CONSTRAINT_KIND, CONSTRAINT_TYPE, DATA_TYPE, TABLE_CONSTRAINT_KIND,
+  COLUMN_CONSTRAINT_KIND,
+  CONSTRAINT_TYPE,
+  DATA_TYPE,
+  TABLE_CONSTRAINT_KIND,
 } from '../constants';
 import { getOriginalText, getOriginalTextWithoutComment } from '../helpers';
 import { DEFAULT_SCHEMA_NAME } from '../../../../model_structure/config';
-import { CARDINALITY_MANY, CARDINALITY_MAYBE, normalizeQualifiedName } from '@dbml/parse';
+import {
+  CARDINALITY_MANY,
+  CARDINALITY_MAYBE,
+  normalizeQualifiedName,
+} from '@dbml/parse';
 
-const isMySqlCommentToken = (token) => token.type === MySqlLexer.COMMENT_INPUT || token.type === MySqlLexer.LINE_COMMENT;
+const isMySqlCommentToken = (token) =>
+  token.type === MySqlLexer.COMMENT_INPUT
+  || token.type === MySqlLexer.LINE_COMMENT;
 
 const TABLE_OPTIONS_KIND = {
   NOTE: 'note',
@@ -51,23 +59,47 @@ const getFieldNames = (names) => {
   };
 };
 
-const MYSQL_ESCAPES = {
-  0: '\0', b: '\b', n: '\n', r: '\r', t: '\t', Z: '\x1a',
-};
-
-// 'it''s', 'it\'s', N'..' and _utf8mb4'..' all hold the text between the quotes,
-// with MySQL's doubled quotes and backslash escapes decoded
-const unquoteMysqlString = (literal) => {
-  const start = literal.search(/['"]/);
-  const quote = literal[start];
-  return literal.slice(start + 1, -1).replace(new RegExp(`\\\\(.)|${quote}${quote}`, 'gs'), (match, escaped) => {
-    if (escaped === undefined) return quote;
-    if (escaped === '%' || escaped === '_') return match;
-    return MYSQL_ESCAPES[escaped] ?? escaped;
-  });
-};
-
 export default class MySQLASTGen extends MySQLParserVisitor {
+  static DECODE = {
+    0: '\0',
+    b: '\b',
+    n: '\n',
+    r: '\r',
+    t: '\t',
+    Z: '\x1a',
+  };
+
+  static ENCODE = {
+    '\\': '\\\\',
+    "'": "''",
+    '\0': '\\0',
+    '\b': '\\b',
+    '\n': '\\n',
+    '\r': '\\r',
+    '\t': '\\t',
+    '\x1a': '\\Z',
+  };
+
+  static unquoteString (literal) {
+    const start = literal.search(/['"]/);
+    const quote = literal[start];
+    return literal
+      .slice(start + 1, -1)
+      .replace(
+        new RegExp(`\\\\(.)|${quote}${quote}`, 'gs'),
+        (match, escaped) => {
+          if (escaped === undefined) return quote;
+          if (escaped === '%' || escaped === '_') return match;
+          return MySQLASTGen.DECODE[escaped] ?? escaped;
+        },
+      );
+  }
+
+  static quoteString (value) {
+    // eslint-disable-next-line no-control-regex
+    return `'${value.replace(/[\\\0\b\n\r\t\x1a']/g, (ch) => MySQLASTGen.ENCODE[ch])}'`;
+  }
+
   constructor () {
     super();
     this.data = {
@@ -113,20 +145,34 @@ export default class MySQLASTGen extends MySQLParserVisitor {
       if (!(node instanceof MySqlParser.TableNameContext)) return;
 
       const names = node.accept(this);
-      const { tableName: srcTable, schemaName: srcSchema } = getTableNames(names);
+      const { tableName: srcTable, schemaName: srcSchema } =
+        getTableNames(names);
 
       // Skip self-references and duplicates
-      const key = normalizeQualifiedName(srcSchema ?? DEFAULT_SCHEMA_NAME, srcTable);
-      if (key === normalizeQualifiedName(schemaName ?? DEFAULT_SCHEMA_NAME, tableName)) return;
+      const key = normalizeQualifiedName(
+        srcSchema ?? DEFAULT_SCHEMA_NAME,
+        srcTable,
+      );
+      if (
+        key
+        === normalizeQualifiedName(schemaName ?? DEFAULT_SCHEMA_NAME, tableName)
+      )
+        return;
       if (seenTables.has(key)) return;
       if (!this.findTable(srcSchema, srcTable)) return;
 
       seenTables.add(key);
       this.data.deps.push({
-        edges: [{
-          upstream: { schemaName: srcSchema, tableName: srcTable, fieldNames: [] },
-          downstream: { schemaName, tableName, fieldNames: [] },
-        }],
+        edges: [
+          {
+            upstream: {
+              schemaName: srcSchema,
+              tableName: srcTable,
+              fieldNames: [],
+            },
+            downstream: { schemaName, tableName, fieldNames: [] },
+          },
+        ],
         note: null,
         custom: {},
       });
@@ -177,34 +223,38 @@ export default class MySQLASTGen extends MySQLParserVisitor {
       const createTableResult = ctx.createTable().accept(this);
       if (!createTableResult) return;
 
-      const {
-        tableName,
-        schemaName,
-        definitions,
-        options,
-      } = createTableResult;
+      const { tableName, schemaName, definitions, options } = createTableResult;
 
-      const [fieldsData, indexes, tableRefs, singlePkIndex, tableChecks] = definitions.reduce((acc, ele) => {
-        if (ele.kind === TABLE_CONSTRAINT_KIND.FIELD) acc[0].push(ele.value);
-        else if (ele.kind === TABLE_CONSTRAINT_KIND.INDEX) acc[1].push(ele.value);
-        else if (ele.kind === TABLE_CONSTRAINT_KIND.UNIQUE) acc[1].push(ele.value);
-        else if (ele.kind === TABLE_CONSTRAINT_KIND.FK) acc[2].push(ele.value);
-        else if (ele.kind === TABLE_CONSTRAINT_KIND.CHECK) acc[4].push(ele.value);
-        else if (ele.kind === TABLE_CONSTRAINT_KIND.PK) {
-          /** @type {Index} */
-          const index = ele.value;
-          if (index.columns.length > 1) acc[1].push(ele.value);
-          else acc[3] = index;
-        }
-        return acc;
-      }, [[], [], [], null, []]);
+      const [fieldsData, indexes, tableRefs, singlePkIndex, tableChecks] =
+        definitions.reduce(
+          (acc, ele) => {
+            if (ele.kind === TABLE_CONSTRAINT_KIND.FIELD)
+              acc[0].push(ele.value);
+            else if (ele.kind === TABLE_CONSTRAINT_KIND.INDEX)
+              acc[1].push(ele.value);
+            else if (ele.kind === TABLE_CONSTRAINT_KIND.UNIQUE)
+              acc[1].push(ele.value);
+            else if (ele.kind === TABLE_CONSTRAINT_KIND.FK)
+              acc[2].push(ele.value);
+            else if (ele.kind === TABLE_CONSTRAINT_KIND.CHECK)
+              acc[4].push(ele.value);
+            else if (ele.kind === TABLE_CONSTRAINT_KIND.PK) {
+              /** @type {Index} */
+              const index = ele.value;
+              if (index.columns.length > 1) acc[1].push(ele.value);
+              else acc[3] = index;
+            }
+            return acc;
+          },
+          [[], [], [], null, []],
+        );
 
       const inlineRefsOfFields = fieldsData.map((fieldData) => {
         const { field, inlineRefs } = fieldData;
 
         if (field.type.type_name?.toLowerCase() === 'enum') {
           const values = field.type.args.map((arg) => {
-            const newValue = arg.replace(/'|"|`/g, '').trim();
+            const newValue = MySQLASTGen.unquoteString(arg).trim();
             return {
               name: newValue,
             };
@@ -232,11 +282,13 @@ export default class MySQLASTGen extends MySQLParserVisitor {
       });
       this.data.refs.push(...flatten(inlineRefsOfFields));
 
-      this.data.refs.push(...tableRefs.map((tableRef) => {
-        tableRef.endpoints[0].tableName = tableName;
-        tableRef.endpoints[0].schemaName = schemaName;
-        return tableRef;
-      }));
+      this.data.refs.push(
+        ...tableRefs.map((tableRef) => {
+          tableRef.endpoints[0].tableName = tableName;
+          tableRef.endpoints[0].schemaName = schemaName;
+          return tableRef;
+        }),
+      );
 
       const tableOptions = options.reduce((acc, option) => {
         acc[option.kind] = option.value;
@@ -253,7 +305,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
       });
 
       if (singlePkIndex) {
-        const field = table.fields.find((f) => f.name === singlePkIndex.columns[0].value);
+        const field = table.fields.find(
+          (f) => f.name === singlePkIndex.columns[0].value,
+        );
         if (field) field.pk = true;
       }
 
@@ -279,8 +333,15 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
     if (!ctx.createDefinitions()) return null;
 
-    const definitions = ctx.createDefinitions().accept(this).filter((d) => d?.kind);
-    const options = ctx.tableOption()?.map((to) => to.accept(this)).filter((o) => o?.kind) || [];
+    const definitions = ctx
+      .createDefinitions()
+      .accept(this)
+      .filter((d) => d?.kind);
+    const options =
+      ctx
+        .tableOption()
+        ?.map((to) => to.accept(this))
+        .filter((o) => o?.kind) || [];
 
     return {
       tableName,
@@ -294,8 +355,14 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     const names = ctx.tableName().accept(this);
     const { tableName, schemaName } = getTableNames(names);
 
-    const definitions = ctx.createDefinitions().accept(this).filter((d) => d?.kind);
-    const options = ctx.tableOption().map((to) => to.accept(this)).filter((o) => o?.kind);
+    const definitions = ctx
+      .createDefinitions()
+      .accept(this)
+      .filter((d) => d?.kind);
+    const options = ctx
+      .tableOption()
+      .map((to) => to.accept(this))
+      .filter((o) => o?.kind);
 
     return {
       tableName,
@@ -310,10 +377,11 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
   // COMMENT '='? STRING_LITERAL
   visitTableOptionComment (ctx) {
-    const quotedString = ctx.STRING_LITERAL().getText();
     return {
       kind: TABLE_OPTIONS_KIND.NOTE,
-      value: { value: quotedString.slice(1, quotedString.length - 1) },
+      value: {
+        value: MySQLASTGen.unquoteString(ctx.STRING_LITERAL().getText()),
+      },
     };
   }
 
@@ -448,7 +516,8 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitStringDataType (ctx) {
     let typeName = ctx.typeName.text;
 
-    if (ctx.lengthOneDimension()) typeName += ctx.lengthOneDimension().getText();
+    if (ctx.lengthOneDimension())
+      typeName += ctx.lengthOneDimension().getText();
 
     return {
       type_name: typeName,
@@ -460,7 +529,8 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitNationalVaryingStringDataType (ctx) {
     let typeName = ctx.typeName.text;
 
-    if (ctx.lengthOneDimension()) typeName += ctx.lengthOneDimension().getText();
+    if (ctx.lengthOneDimension())
+      typeName += ctx.lengthOneDimension().getText();
 
     return {
       type_name: typeName,
@@ -473,7 +543,8 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitNationalStringDataType (ctx) {
     let typeName = ctx.typeName.text;
 
-    if (ctx.lengthOneDimension()) typeName += ctx.lengthOneDimension().getText();
+    if (ctx.lengthOneDimension())
+      typeName += ctx.lengthOneDimension().getText();
 
     return {
       type_name: typeName,
@@ -489,9 +560,12 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitDimensionDataType (ctx) {
     let typeName = ctx.typeName.text;
 
-    if (ctx.lengthOneDimension()) typeName += ctx.lengthOneDimension().getText();
-    if (ctx.lengthTwoDimension()) typeName += ctx.lengthTwoDimension().getText();
-    if (ctx.lengthTwoOptionalDimension()) typeName += ctx.lengthTwoOptionalDimension().getText();
+    if (ctx.lengthOneDimension())
+      typeName += ctx.lengthOneDimension().getText();
+    if (ctx.lengthTwoDimension())
+      typeName += ctx.lengthTwoDimension().getText();
+    if (ctx.lengthTwoOptionalDimension())
+      typeName += ctx.lengthTwoOptionalDimension().getText();
 
     return {
       type_name: typeName,
@@ -636,10 +710,11 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
   // commentColumnConstraint: COMMENT STRING_LITERAL
   visitCommentColumnConstraint (ctx) {
-    const quotedString = ctx.STRING_LITERAL().getText();
     return {
       kind: COLUMN_CONSTRAINT_KIND.NOTE,
-      value: { value: quotedString.slice(1, quotedString.length - 1) },
+      value: {
+        value: MySQLASTGen.unquoteString(ctx.STRING_LITERAL().getText()),
+      },
     };
   }
 
@@ -655,7 +730,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   // checkColumnConstraint: (CONSTRAINT name = uid?)? CHECK '(' expression ')'
   visitCheckColumnConstraint (ctx) {
     const name = ctx.name?.accept(this);
-    const expression = getOriginalTextWithoutComment(ctx.expression(), isMySqlCommentToken);
+    const expression = getOriginalTextWithoutComment(
+      ctx.expression(),
+      isMySqlCommentToken,
+    );
     return {
       kind: COLUMN_CONSTRAINT_KIND.CHECK,
       value: {
@@ -716,7 +794,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitConstant (ctx) {
     if (ctx.stringLiteral()) {
       return {
-        value: unquoteMysqlString(ctx.stringLiteral().getText()),
+        value: MySQLASTGen.unquoteString(ctx.stringLiteral().getText()),
         type: DATA_TYPE.STRING,
       };
     }
@@ -785,7 +863,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
     const actions = ctx.referenceAction()?.accept(this) || {};
 
-    const fieldNames = ctx.indexColumnNames().accept(this).map((icn) => icn.value);
+    const fieldNames = ctx
+      .indexColumnNames()
+      .accept(this)
+      .map((icn) => icn.value);
 
     const endpoint0 = new Endpoint({
       tableName: null,
@@ -802,10 +883,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     });
 
     return new Ref({
-      endpoints: [
-        endpoint0,
-        endpoint1,
-      ],
+      endpoints: [endpoint0, endpoint1],
       onUpdate: actions.onUpdate,
       onDelete: actions.onDelete,
     });
@@ -813,7 +891,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
   // '(' indexColumnName (',' indexColumnName)* ')'
   visitIndexColumnNames (ctx) {
-    return ctx.indexColumnName().map((indexColumnName) => indexColumnName.accept(this));
+    return ctx
+      .indexColumnName()
+      .map((indexColumnName) => indexColumnName.accept(this));
   }
 
   // ((uid | STRING_LITERAL) ('(' decimalLiteral ')')? | expression) sortType = (ASC | DESC)?
@@ -828,17 +908,19 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     }
 
     if (ctx.STRING_LITERAL()) {
-      const quotedString = ctx.STRING_LITERAL().getText();
       return {
         type: CONSTRAINT_TYPE.STRING,
-        value: quotedString.slice(1, quotedString.length - 1),
+        value: MySQLASTGen.unquoteString(ctx.STRING_LITERAL().getText()),
         ...sortOrder,
       };
     }
 
     return {
       type: CONSTRAINT_TYPE.EXPRESSION,
-      value: getOriginalTextWithoutComment(ctx.expression(), isMySqlCommentToken),
+      value: getOriginalTextWithoutComment(
+        ctx.expression(),
+        isMySqlCommentToken,
+      ),
       ...sortOrder,
     };
   }
@@ -855,7 +937,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   // RESTRICT | CASCADE  | SET NULL_LITERAL | NO ACTION | SET DEFAULT
   visitReferenceControlType (ctx) {
     const childIndices = [...Array(ctx.getChildCount()).keys()];
-    const text = childIndices.reduce((acc, i) => `${acc}${ctx.getChild(i).getText()} `, '');
+    const text = childIndices.reduce(
+      (acc, i) => `${acc}${ctx.getChild(i).getText()} `,
+      '',
+    );
     return text.slice(0, text.length - 1); // remove the last whitespace
   }
 
@@ -873,7 +958,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     let type = ctx.indexType()?.accept(this);
     if (ctx.indexOption()?.length) {
       const indexOptions = ctx.indexOption().map((io) => io.accept(this));
-      const typeOption = indexOptions.find((io) => io?.kind === INDEX_OPTION_KIND.TYPE);
+      const typeOption = indexOptions.find(
+        (io) => io?.kind === INDEX_OPTION_KIND.TYPE,
+      );
       if (typeOption) type = typeOption.value;
     }
 
@@ -896,7 +983,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     let type = ctx.indexType()?.accept(this);
     if (ctx.indexOption()?.length) {
       const indexOptions = ctx.indexOption().map((io) => io.accept(this));
-      const typeOption = indexOptions.find((io) => io?.kind === INDEX_OPTION_KIND.TYPE);
+      const typeOption = indexOptions.find(
+        (io) => io?.kind === INDEX_OPTION_KIND.TYPE,
+      );
       if (typeOption) type = typeOption.value;
     }
 
@@ -916,7 +1005,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitForeignKeyTableConstraint (ctx) {
     const ref = ctx.referenceDefinition().accept(this);
     ref.name = ctx.name?.accept(this) || ctx.index?.accept(this);
-    ref.endpoints[0].fieldNames = ctx.indexColumnNames().accept(this).map((icn) => icn.value);
+    ref.endpoints[0].fieldNames = ctx
+      .indexColumnNames()
+      .accept(this)
+      .map((icn) => icn.value);
 
     return {
       kind: TABLE_CONSTRAINT_KIND.FK,
@@ -927,7 +1019,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   // checkTableConstraint: (CONSTRAINT name = uid?)? CHECK '(' expression ')'
   visitCheckTableConstraint (ctx) {
     const name = ctx.name?.accept(this);
-    const expression = getOriginalTextWithoutComment(ctx.expression(), isMySqlCommentToken);
+    const expression = getOriginalTextWithoutComment(
+      ctx.expression(),
+      isMySqlCommentToken,
+    );
     return {
       kind: TABLE_CONSTRAINT_KIND.CHECK,
       value: {
@@ -963,7 +1058,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     let type = ctx.indexType()?.accept(this);
     if (ctx.indexOption()?.length) {
       const indexOptions = ctx.indexOption().map((io) => io.accept(this));
-      const typeOption = indexOptions.find((io) => io?.kind === INDEX_OPTION_KIND.TYPE);
+      const typeOption = indexOptions.find(
+        (io) => io?.kind === INDEX_OPTION_KIND.TYPE,
+      );
       if (typeOption) type = typeOption.value;
     }
 
@@ -985,7 +1082,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     let type = null;
     if (ctx.indexOption()?.length) {
       const indexOptions = ctx.indexOption().map((io) => io.accept(this));
-      const typeOption = indexOptions.find((io) => io?.kind === INDEX_OPTION_KIND.TYPE);
+      const typeOption = indexOptions.find(
+        (io) => io?.kind === INDEX_OPTION_KIND.TYPE,
+      );
       if (typeOption) type = typeOption.value;
     }
 
@@ -1010,7 +1109,11 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     const table = this.findTable(schemaName, tableName);
     if (!table) return;
 
-    const alterSpecs = ctx.alterSpecification()?.map((spec) => spec.accept(this)).filter((spec) => spec?.kind) || [];
+    const alterSpecs =
+      ctx
+        .alterSpecification()
+        ?.map((spec) => spec.accept(this))
+        .filter((spec) => spec?.kind) || [];
 
     alterSpecs.forEach((alter) => {
       if (alter.kind === ALTER_KIND.ADD_PK) {
@@ -1019,7 +1122,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
         if (index.columns.length > 1) return table.indexes.push(index);
 
-        const field = table.fields.find((f) => f.name === index.columns[0].value);
+        const field = table.fields.find(
+          (f) => f.name === index.columns[0].value,
+        );
         field.pk = true;
       } else if (alter.kind === ALTER_KIND.ADD_FK) {
         /** @type {Ref} */
@@ -1047,7 +1152,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     let type = ctx.indexType()?.accept(this);
     if (ctx.indexOption()?.length) {
       const indexOptions = ctx.indexOption().map((io) => io.accept(this));
-      const typeOption = indexOptions.find((io) => io?.kind === INDEX_OPTION_KIND.TYPE);
+      const typeOption = indexOptions.find(
+        (io) => io?.kind === INDEX_OPTION_KIND.TYPE,
+      );
       if (typeOption) type = typeOption.value;
     }
 
@@ -1068,7 +1175,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   visitAlterByAddForeignKey (ctx) {
     const ref = ctx.referenceDefinition().accept(this);
     ref.name = ctx.name?.accept(this) || ctx.index?.accept(this);
-    ref.endpoints[0].fieldNames = ctx.indexColumnNames().accept(this).map((icn) => icn.value);
+    ref.endpoints[0].fieldNames = ctx
+      .indexColumnNames()
+      .accept(this)
+      .map((icn) => icn.value);
 
     return {
       kind: ALTER_KIND.ADD_FK,
@@ -1079,7 +1189,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   // ADD (CONSTRAINT name = uid?)? CHECK '(' expression ')'
   visitAlterByAddCheckTableConstraint (ctx) {
     const name = ctx.name?.accept(this);
-    const expression = getOriginalTextWithoutComment(ctx.expression(), isMySqlCommentToken);
+    const expression = getOriginalTextWithoutComment(
+      ctx.expression(),
+      isMySqlCommentToken,
+    );
     return {
       kind: ALTER_KIND.ADD_CHECK,
       value: {
@@ -1103,7 +1216,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     let type = ctx.indexType()?.accept(this);
     if (ctx.indexOption()?.length) {
       const indexOptions = ctx.indexOption().map((io) => io.accept(this));
-      const typeOption = indexOptions.find((io) => io?.kind === INDEX_OPTION_KIND.TYPE);
+      const typeOption = indexOptions.find(
+        (io) => io?.kind === INDEX_OPTION_KIND.TYPE,
+      );
       if (typeOption) type = typeOption.value;
     }
 
@@ -1148,7 +1263,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     // Get explicit columns if specified, otherwise lookup table definition
     const columns = ctx.fullColumnNameList()
       ? ctx.fullColumnNameList().accept(this)
-      : this.findTable(schemaName, tableName)?.fields.map((field) => field.name) || [];
+      : this.findTable(schemaName, tableName)?.fields.map(
+        (field) => field.name,
+      ) || [];
 
     const values = ctx.insertStatementValue().accept(this);
 
@@ -1167,7 +1284,9 @@ export default class MySQLASTGen extends MySQLParserVisitor {
   //   ;
   visitFullColumnNameList (ctx) {
     // [ [ 'id' ], [ 'name' ], [ 'email' ], [ 'created_at' ] ]
-    const columns = ctx.fullColumnName().map((fullColumn) => fullColumn.accept(this));
+    const columns = ctx
+      .fullColumnName()
+      .map((fullColumn) => fullColumn.accept(this));
     return flattenDepth(columns, 1);
   }
 

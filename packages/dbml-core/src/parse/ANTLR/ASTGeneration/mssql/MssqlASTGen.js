@@ -24,14 +24,6 @@ const getSchemaAndTableName = (names) => {
   };
 };
 
-const getStringFromRawString = (rawString) => {
-  if (rawString.startsWith("N'")) {
-    return rawString;
-  }
-
-  return rawString.slice(1, rawString.length - 1).replace(/''/g, '\'');
-};
-
 /**
  * @param {any[]} columnDefTableConstraints
  * @returns {{
@@ -101,6 +93,14 @@ const parseFieldsAndInlineRefsFromFieldsData = (fieldsData, tableName, schemaNam
 };
 
 export default class MssqlASTGen extends TSqlParserVisitor {
+  static unquoteString (literal) {
+    return literal.slice(1, -1).replace(/''/g, '\'');
+  }
+
+  static quoteString (value) {
+    return `'${value.replace(/'/g, "''")}'`;
+  }
+
   constructor () {
     super();
     this.data = {
@@ -420,10 +420,13 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   //   ;
   visitPrimitive_constant (ctx) {
     if (ctx.STRING() || ctx.BINARY()) {
-      const value = getStringFromRawString(ctx.getText());
+      const raw = ctx.getText();
+      if (raw.startsWith("N'")) {
+        return { value: raw, type: DATA_TYPE.EXPRESSION };
+      }
       return {
-        value,
-        type: value.startsWith("N'") ? DATA_TYPE.EXPRESSION : DATA_TYPE.STRING,
+        value: MssqlASTGen.unquoteString(raw),
+        type: DATA_TYPE.STRING,
       };
     }
 
@@ -1392,11 +1395,13 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   //   ;
   visitConstant (ctx) {
     if (ctx.STRING() || ctx.BINARY()) {
-      const value = getStringFromRawString(ctx.getText());
-
+      const raw = ctx.getText();
+      if (raw.startsWith("N'")) {
+        return { value: raw, type: DATA_TYPE.EXPRESSION };
+      }
       return {
-        value,
-        type: value.startsWith("N'") ? DATA_TYPE.EXPRESSION : DATA_TYPE.STRING,
+        value: MssqlASTGen.unquoteString(raw),
+        type: DATA_TYPE.STRING,
       };
     }
 

@@ -13,6 +13,7 @@ import {
   buildNewTableName,
   shouldPrintSchema,
 } from './utils';
+import MySQLASTGen from '../parse/ANTLR/ASTGeneration/mysql/MySQLASTGen';
 
 class MySQLExporter {
   static exportRecords (model) {
@@ -39,9 +40,9 @@ class MySQLExporter {
 
         if (isNumericType(val.type)) return val.value;
         if (isBooleanType(val.type)) return String(val.value).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
-        if (isStringType(val.type) || isBinaryType(val.type) || isDateTimeType(val.type)) return `'${val.value.replace(/'/g, "''").replace(/\\/g, '\\\\')}'`;
+        if (isStringType(val.type) || isBinaryType(val.type) || isDateTimeType(val.type)) return MySQLASTGen.quoteString(val.value);
         // Unknown type - use CAST
-        return `CAST('${val.value.replace(/'/g, "''").replace(/\\/g, '\\\\')}' AS ${val.type})`;
+        return `CAST(${MySQLASTGen.quoteString(val.value)} AS ${val.type})`;
       };
 
       // Build the VALUES clause
@@ -69,7 +70,7 @@ class MySQLExporter {
         const _enum = model.enums[field.enumId];
         line = `\`${field.name}\` ENUM (`;
         const enumValues = _enum.valueIds.map((valueId) => {
-          return `'${model.enumValues[valueId].name.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+          return MySQLASTGen.quoteString(model.enumValues[valueId].name);
         });
         line += `${enumValues.join(', ')})`;
       } else {
@@ -114,15 +115,14 @@ class MySQLExporter {
           if (field.dbdefault.type === 'expression') {
             line += ` DEFAULT (${field.dbdefault.value})`;
           } else if (field.dbdefault.type === 'string') {
-            // Escape backslashes first, then quotes, so a literal \' doesn't become \\''
-            line += ` DEFAULT '${field.dbdefault.value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+            line += ` DEFAULT ${MySQLASTGen.quoteString(field.dbdefault.value)}`;
           } else {
             line += ` DEFAULT ${field.dbdefault.value}`;
           }
         }
       }
       if (field.note) {
-        line += ` COMMENT '${field.note.replace(/'/g, '\'\'')}'`;
+        line += ` COMMENT ${MySQLASTGen.quoteString(field.note)}`;
       }
 
       return line;
@@ -354,7 +354,7 @@ class MySQLExporter {
 
         line += `ALTER TABLE ${shouldPrintSchema(schema, model)
           ? `\`${schema.name}\`.`
-          : ''}\`${table.name}\` COMMENT = '${table.note.replace(/'/g, '\'\'')}'`;
+          : ''}\`${table.name}\` COMMENT = ${MySQLASTGen.quoteString(table.note)}`;
       }
       line += ';\n';
       return line;

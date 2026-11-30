@@ -2,7 +2,7 @@ import {
   groupBy, isEmpty, partition, reduce,
 } from 'lodash-es';
 import {
-  addDoubleQuoteIfNeeded, formatTypedValue, getRelationshipOp, normalizeQualifiedName, parseCardinality,
+  addDoubleQuoteIfNeeded, escapeString, formatTypedValue, getRelationshipOp, normalizeQualifiedName, parseCardinality,
 } from '@dbml/parse';
 import type { CustomMetadata, CustomMetadataValue } from '@dbml/parse';
 import { shouldPrintSchema } from './utils';
@@ -34,13 +34,11 @@ class DbmlExporter {
     if (str === null) {
       return '';
     }
-    let newStr = str.replaceAll('\\', '\\\\');
-    if (!newStr.match(/[\n\r']/)) {
-      // Only safe chars, no simple quotes nor CR/LF
-      return `'${newStr}'`;
+    if (!str.match(/[\n\r']/)) {
+      return `'${escapeString(str, { quote: "'" })}'`;
     }
-    newStr = newStr.replaceAll('\'', '\\\'');
-    newStr = newStr.replaceAll('\r\n', '\n'); // turn all CRLF to LF
+    let newStr = escapeString(str, { quote: "'''" });
+    newStr = newStr.replaceAll('\r\n', '\n');
     return `'''${newStr}'''`;
   }
 
@@ -107,10 +105,12 @@ class DbmlExporter {
               break;
 
             case 'string': {
-              // Escape backslashes before quotes so a literal \' doesn't become \\\'
-              const strValue = String(field.dbdefault.value).replaceAll('\\', '\\\\').replaceAll('\'', '\\\'');
-              const quote = strValue.includes('\n') ? '\'\'\'' : '\'';
-              value += `${quote}${strValue}${quote}`;
+              const raw = String(field.dbdefault.value);
+              if (raw.includes('\n')) {
+                value += `'''${escapeString(raw, { quote: "'''" })}'''`;
+              } else {
+                value += `'${escapeString(raw, { quote: "'" })}'`;
+              }
               break;
             }
 

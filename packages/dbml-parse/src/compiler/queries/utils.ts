@@ -136,7 +136,14 @@ export function unescapeString (str: string): string {
  * escapeString('table"name') => 'table\\"name'
  * escapeString('line1\nline2') => 'line1\\nline2'
  */
-export function escapeString (str: string): string {
+export interface EscapeStringOptions {
+  quote?: "'" | '"' | '`' | "'''";
+}
+
+export function escapeString (str: string, options?: EscapeStringOptions): string {
+  const quote = options?.quote;
+  const multiline = quote === "'''";
+  const quoteChar = multiline ? "'" : quote;
   let result = '';
 
   for (let i = 0; i < str.length; i++) {
@@ -147,19 +154,22 @@ export function escapeString (str: string): string {
         result += '\\\\';
         break;
       case '"':
-        result += '\\"';
+        result += (!quoteChar || quoteChar === '"') ? '\\"' : '"';
         break;
       case '\'':
-        result += "\\'";
+        result += (!quoteChar || quoteChar === '\'') ? "\\'" : "'";
+        break;
+      case '`':
+        result += (!quoteChar || quoteChar === '`') ? '\\`' : '`';
         break;
       case '\n':
-        result += '\\n';
+        result += multiline ? '\n' : '\\n';
+        break;
+      case '\r':
+        result += multiline ? '\r' : '\\r';
         break;
       case '\t':
         result += '\\t';
-        break;
-      case '\r':
-        result += '\\r';
         break;
       case '\b':
         result += '\\b';
