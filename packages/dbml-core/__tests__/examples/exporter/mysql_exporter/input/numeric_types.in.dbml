@@ -9,4 +9,5 @@ Table products {
 
 Records products(quantity, price, weight, rating, code) {
   100, 29.99, 1.5, 4.5, 123.45
+  -5, -10.50, -0.75, -3.2, -99.99
 }

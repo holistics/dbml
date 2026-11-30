@@ -14,7 +14,8 @@ SET CONSTRAINTS ALL DEFERRED;
 
 INSERT INTO "products" ("quantity", "total", "price", "weight", "score", "cost")
 VALUES
-  (100, 50000, 29.99, 1.5, 4.5, 9.99);
+  (100, 50000, 29.99, 1.5, 4.5, 9.99),
+  (-5, -1000, -10.5, -0.75, -3.2, -5);
 
 SET CONSTRAINTS ALL IMMEDIATE;
 COMMIT;

@@ -12,7 +12,8 @@ GO
 
 INSERT INTO [products] ([quantity], [price], [discount])
 VALUES
-  (100, 29.99, 5);
+  (100, 29.99, 5),
+  (-5, -10.5, -3.25);
 GO
 
 -- Re-enable constraint checks

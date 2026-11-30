@@ -7,4 +7,5 @@ Table products {
 
 Records products(price, weight, score) {
   29.99, 1.5, 4.5
+  -10.50, -0.75, -3.2
 }
