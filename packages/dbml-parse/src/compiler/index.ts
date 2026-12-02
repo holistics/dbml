@@ -54,7 +54,7 @@ import {
   findMetadataBlock, updateElementMetadata, updateElementMetadataEdit,
 } from './queries/transform';
 import {
-  addDoubleQuoteIfNeeded, escapeString, formatTypedValue, isValidIdentifier, normalizeQualifiedName, splitQualifiedIdentifier, unescapeString, type TypedValue,
+  addDoubleQuoteIfNeeded, escapeString, type EscapeStringOptions, formatTypedValue, isValidIdentifier, normalizeQualifiedName, splitQualifiedIdentifier, unescapeString, type TypedValue,
 } from './queries/utils';
 import { DEFAULT_ENTRY } from '@/constants';
 
@@ -70,7 +70,7 @@ export type { TextEdit } from './queries/transform';
 export {
   addDoubleQuoteIfNeeded, escapeString, formatTypedValue, isValidIdentifier, normalizeQualifiedName, splitQualifiedIdentifier, unescapeString,
 };
-export type { TypedValue };
+export type { EscapeStringOptions, TypedValue };
 
 // Sentinel placed in the cache while a query is being computed, indicating a cycle
 const COMPUTING = Symbol('COMPUTING');
