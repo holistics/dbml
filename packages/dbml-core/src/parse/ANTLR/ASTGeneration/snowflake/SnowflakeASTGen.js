@@ -4,18 +4,24 @@ import {
   Enum, Field, Index, Table, TableRecord,
 } from '../AST';
 import {
-  COLUMN_CONSTRAINT_KIND, CONSTRAINT_TYPE, DATA_TYPE, TABLE_CONSTRAINT_KIND,
+  COLUMN_CONSTRAINT_KIND,
+  CONSTRAINT_TYPE,
+  TABLE_CONSTRAINT_KIND,
 } from '../constants';
 import { getOriginalText } from '../helpers';
 import { CARDINALITY_MANY, CARDINALITY_MAYBE } from '@dbml/parse';
 
 const DEFAULT_SCHEMA = 'public';
 
-const sanitizeComment = (stringContext) => {
-  return getOriginalText(stringContext).replace(/''/g, "'").slice(1, -1);
-};
-
 export default class SnowflakeASTGen extends SnowflakeParserVisitor {
+  static unquoteString (literal) {
+    return literal.slice(1, -1).replace(/''/g, "'");
+  }
+
+  static quoteString (value) {
+    return `'${value.replace(/'/g, "''")}'`;
+  }
+
   constructor () {
     super();
     this.data = {
@@ -90,9 +96,12 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
       const table = ctx.create_table().accept(this);
       this.data.tables.push(table);
     } else if (ctx.create_table_like()) {
-      const [schemaNameLike, nameLike, schemaNameOrigin, nameOrigin] = ctx.create_table_like().accept(this);
+      const [schemaNameLike, nameLike, schemaNameOrigin, nameOrigin] = ctx
+        .create_table_like()
+        .accept(this);
       const originTable = this.data.tables.reduce((acc, ele) => {
-        if (ele.name === nameOrigin && ele.schemaName === schemaNameOrigin) return ele;
+        if (ele.name === nameOrigin && ele.schemaName === schemaNameOrigin)
+          return ele;
         return acc;
       }, null);
 
@@ -121,23 +130,29 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   //   | object_name if_not_exists?
   // ) ((comment_clause? create_table_clause) | (create_table_clause comment_clause?))
   visitCreate_table (ctx) {
-    const [databaseName, schemaName, tableName] = ctx.object_name().accept(this);
+    const [databaseName, schemaName, tableName] = ctx
+      .object_name()
+      .accept(this);
 
     const { definitions, tableNote } = ctx.create_table_clause().accept(this);
     const note = ctx.comment_clause()?.accept(this) || tableNote;
 
-    const [fieldsData, indexes, tableRefs, singlePkIndex] = definitions.reduce((acc, ele) => {
-      if (ele.kind === TABLE_CONSTRAINT_KIND.FIELD) acc[0].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.UNIQUE) acc[1].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.FK) acc[2].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.PK) {
-        /** @type {Index} */
-        const index = ele.value;
-        if (index.columns.length > 1) acc[1].push(ele.value);
-        else acc[3] = index;
-      }
-      return acc;
-    }, [[], [], [], null]);
+    const [fieldsData, indexes, tableRefs, singlePkIndex] = definitions.reduce(
+      (acc, ele) => {
+        if (ele.kind === TABLE_CONSTRAINT_KIND.FIELD) acc[0].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.UNIQUE)
+          acc[1].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.FK) acc[2].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.PK) {
+          /** @type {Index} */
+          const index = ele.value;
+          if (index.columns.length > 1) acc[1].push(ele.value);
+          else acc[3] = index;
+        }
+        return acc;
+      },
+      [[], [], [], null],
+    );
 
     const inlineRefsOfFields = fieldsData.map((fieldData) => {
       const { field, inlineRefs } = fieldData;
@@ -173,11 +188,13 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
 
     this.data.refs.push(...flatten(inlineRefsOfFields));
 
-    this.data.refs.push(...tableRefs.map((tableRef) => {
-      tableRef.endpoints[0].tableName = tableName;
-      tableRef.endpoints[0].schemaName = schemaName;
-      return tableRef;
-    }));
+    this.data.refs.push(
+      ...tableRefs.map((tableRef) => {
+        tableRef.endpoints[0].tableName = tableName;
+        tableRef.endpoints[0].schemaName = schemaName;
+        return tableRef;
+      }),
+    );
 
     const table = new Table({
       name: tableName,
@@ -188,7 +205,9 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
     });
 
     if (singlePkIndex) {
-      const field = table.fields.find((f) => f.name === singlePkIndex.columns[0].value);
+      const field = table.fields.find(
+        (f) => f.name === singlePkIndex.columns[0].value,
+      );
       if (field) field.pk = true;
     }
 
@@ -226,25 +245,33 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   // | ALTER TABLE if_exists? object_name DROP ALL ROW ACCESS POLICIES
   visitAlter_table (ctx) {
     if (ctx.constraint_action()) {
-      const [databaseName, schemaName, tableName] = ctx.object_name()[0].accept(this);
+      const [databaseName, schemaName, tableName] = ctx
+        .object_name()[0]
+        .accept(this);
       const definition = ctx.constraint_action().accept(this);
 
       if (definition) {
         const fieldsData = [];
         const indexes = [];
         const tableRefs = [];
-        if (definition.kind === TABLE_CONSTRAINT_KIND.FIELD) fieldsData.push(definition.value);
-        else if (definition.kind === TABLE_CONSTRAINT_KIND.UNIQUE) indexes.push(definition.value);
-        else if (definition.kind === TABLE_CONSTRAINT_KIND.FK) tableRefs.push(definition.value);
+        if (definition.kind === TABLE_CONSTRAINT_KIND.FIELD)
+          fieldsData.push(definition.value);
+        else if (definition.kind === TABLE_CONSTRAINT_KIND.UNIQUE)
+          indexes.push(definition.value);
+        else if (definition.kind === TABLE_CONSTRAINT_KIND.FK)
+          tableRefs.push(definition.value);
 
-        this.data.refs.push(...tableRefs.map((tableRef) => {
-          tableRef.endpoints[0].tableName = tableName;
-          tableRef.endpoints[0].schemaName = schemaName;
-          return tableRef;
-        }));
+        this.data.refs.push(
+          ...tableRefs.map((tableRef) => {
+            tableRef.endpoints[0].tableName = tableName;
+            tableRef.endpoints[0].schemaName = schemaName;
+            return tableRef;
+          }),
+        );
 
         const table = this.data.tables.reduce((acc, ele) => {
-          if (ele.name === tableName && ele.schemaName === schemaName) return ele;
+          if (ele.name === tableName && ele.schemaName === schemaName)
+            return ele;
           return acc;
         }, null);
 
@@ -261,8 +288,12 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
 
   // CREATE or_replace? TRANSIENT? TABLE if_not_exists? object_name LIKE object_name cluster_by? copy_grants?
   visitCreate_table_like (ctx) {
-    const [databaseNameLike, schemaNameLike, nameLike] = ctx.object_name()[0].accept(this);
-    const [databaseNameOrigin, schemaNameOrigin, nameOrigin] = ctx.object_name()[1].accept(this);
+    const [databaseNameLike, schemaNameLike, nameLike] = ctx
+      .object_name()[0]
+      .accept(this);
+    const [databaseNameOrigin, schemaNameOrigin, nameOrigin] = ctx
+      .object_name()[1]
+      .accept(this);
     return [schemaNameLike, nameLike, schemaNameOrigin, nameOrigin];
   }
 
@@ -270,11 +301,7 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   // | s = id_ DOT o = id_
   // | o = id_
   visitObject_name (ctx) {
-    return [
-      ctx.d?.accept(this),
-      ctx.s?.accept(this),
-      ctx.o.accept(this),
-    ];
+    return [ctx.d?.accept(this), ctx.s?.accept(this), ctx.o.accept(this)];
   }
 
   // : ID | ID2 | DOUBLE_QUOTE_ID | DOUBLE_QUOTE_BLANK
@@ -302,7 +329,7 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
 
   // : COMMENT EQ string
   visitComment_clause (ctx) {
-    return sanitizeComment(ctx.string());
+    return SnowflakeASTGen.unquoteString(getOriginalText(ctx.string()));
   }
 
   // '(' column_decl_item_list ')'
@@ -312,7 +339,10 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
 
   // column_decl_item (COMMA column_decl_item)*
   visitColumn_decl_item_list (ctx) {
-    return ctx.column_decl_item().map((c) => c.accept(this)).filter((r) => r);
+    return ctx
+      .column_decl_item()
+      .map((c) => c.accept(this))
+      .filter((r) => r);
   }
 
   // full_col_decl | out_of_line_constraint
@@ -338,12 +368,17 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
     const inlineRefs = [];
 
     if (ctx.inline_constraint()) {
-      const inlineConstraints = ctx.inline_constraint().map((c) => c.accept(this));
+      const inlineConstraints = ctx
+        .inline_constraint()
+        .map((c) => c.accept(this));
       if (!isEmpty(inlineConstraints)) {
         inlineConstraints.forEach((inlineConstraint) => {
-          if (inlineConstraint.kind === COLUMN_CONSTRAINT_KIND.UNIQUE) field.unique = true;
-          else if (inlineConstraint.kind === COLUMN_CONSTRAINT_KIND.PK) field.pk = true;
-          else if (inlineConstraint.kind === COLUMN_CONSTRAINT_KIND.FK) inlineRefs.push(inlineConstraint.value);
+          if (inlineConstraint.kind === COLUMN_CONSTRAINT_KIND.UNIQUE)
+            field.unique = true;
+          else if (inlineConstraint.kind === COLUMN_CONSTRAINT_KIND.PK)
+            field.pk = true;
+          else if (inlineConstraint.kind === COLUMN_CONSTRAINT_KIND.FK)
+            inlineRefs.push(inlineConstraint.value);
         });
       }
     }
@@ -352,25 +387,30 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
       const notNulls = ctx.null_not_null().map((c) => c.accept(this));
       if (!isEmpty(notNulls)) {
         notNulls.forEach((notNull) => {
-          if (notNull.kind === COLUMN_CONSTRAINT_KIND.NOT_NULL) field.not_null = notNull.value;
+          if (notNull.kind === COLUMN_CONSTRAINT_KIND.NOT_NULL)
+            field.not_null = notNull.value;
         });
       }
     }
 
     if (ctx.default_value()) {
-      const defaultOrIncrements = ctx.default_value().map((c) => c.accept(this));
+      const defaultOrIncrements = ctx
+        .default_value()
+        .map((c) => c.accept(this));
 
       defaultOrIncrements.forEach((defaultOrIncrement) => {
         if (defaultOrIncrement.kind === COLUMN_CONSTRAINT_KIND.DEFAULT) {
           field.dbdefault = defaultOrIncrement.value;
-        } else if (defaultOrIncrement.kind === COLUMN_CONSTRAINT_KIND.INCREMENT) {
+        } else if (
+          defaultOrIncrement.kind === COLUMN_CONSTRAINT_KIND.INCREMENT
+        ) {
           field.increment = defaultOrIncrement.value;
         }
       });
     }
 
     if (ctx.COMMENT()) {
-      field.note = sanitizeComment(ctx.string());
+      field.note = SnowflakeASTGen.unquoteString(getOriginalText(ctx.string()));
     }
 
     return {
@@ -392,7 +432,10 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
 
   // : (id_ '.')? id_
   visitColumn_name (ctx) {
-    return ctx.id_().map((c) => c.accept(this)).join('.');
+    return ctx
+      .id_()
+      .map((c) => c.accept(this))
+      .join('.');
   }
 
   // : (CONSTRAINT id_)? (
@@ -413,7 +456,9 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
       };
     }
     if (ctx.foreign_key() && ctx.column_name()) {
-      const [databaseName, schemaName, tableName] = ctx.object_name().accept(this);
+      const [databaseName, schemaName, tableName] = ctx
+        .object_name()
+        .accept(this);
       const destColumns = [ctx.column_name().accept(this)];
       return {
         kind: COLUMN_CONSTRAINT_KIND.FK,
@@ -448,10 +493,15 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   visitOut_of_line_constraint (ctx) {
     if (ctx.UNIQUE()) {
       const name = ctx.id_()?.accept(this);
-      const colNames = flatten(ctx.column_list_in_parentheses().map((c) => c.accept(this)));
+      const colNames = flatten(
+        ctx.column_list_in_parentheses().map((c) => c.accept(this)),
+      );
       const value = new Index({
         unique: true,
-        columns: colNames.map((colName) => ({ value: colName, type: CONSTRAINT_TYPE.COLUMN })),
+        columns: colNames.map((colName) => ({
+          value: colName,
+          type: CONSTRAINT_TYPE.COLUMN,
+        })),
       });
       return {
         name,
@@ -461,11 +511,16 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
     }
     if (ctx.primary_key()) {
       const name = ctx.id_()?.accept(this);
-      const colNames = flatten(ctx.column_list_in_parentheses().map((c) => c.accept(this)));
+      const colNames = flatten(
+        ctx.column_list_in_parentheses().map((c) => c.accept(this)),
+      );
       const value = new Index({
         name,
         pk: true,
-        columns: colNames.map((colName) => ({ value: colName, type: CONSTRAINT_TYPE.COLUMN })),
+        columns: colNames.map((colName) => ({
+          value: colName,
+          type: CONSTRAINT_TYPE.COLUMN,
+        })),
       });
       return {
         kind: TABLE_CONSTRAINT_KIND.PK,
@@ -473,7 +528,9 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
       };
     }
     if (ctx.foreign_key() && ctx.column_list_in_parentheses().length === 2) {
-      const [databaseName, schemaName, tableName] = ctx.object_name().accept(this);
+      const [databaseName, schemaName, tableName] = ctx
+        .object_name()
+        .accept(this);
       const sourceColumns = ctx.column_list_in_parentheses()[0].accept(this);
       const destColumns = ctx.column_list_in_parentheses()[1].accept(this);
       return {
@@ -574,7 +631,8 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   //  | expr NOT? (LIKE | ILIKE) ANY LR_BRACKET expr (COMMA expr)* RR_BRACKET (ESCAPE expr)?
   //  | primitive_expression //Should be latest rule as it's nearly a catch all
   visitExpr (ctx) {
-    if (ctx.primitive_expression()) return ctx.primitive_expression().accept(this);
+    if (ctx.primitive_expression())
+      return ctx.primitive_expression().accept(this);
     return { value: getOriginalText(ctx), type: 'expression' };
   }
 
@@ -602,9 +660,15 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   //  | AT_Q
   //  ;
   visitLiteral (ctx) {
-    if (ctx.STRING()) return { value: sanitizeComment(ctx), type: 'string' };
-    if (ctx.DECIMAL() || ctx.REAL || ctx.FLOAT) return { value: getOriginalText(ctx), type: 'number' };
-    if (ctx.true_false() || ctx.NULL_()) return { value: getOriginalText(ctx), type: 'boolean' };
+    if (ctx.STRING())
+      return {
+        value: SnowflakeASTGen.unquoteString(getOriginalText(ctx)),
+        type: 'string',
+      };
+    if (ctx.DECIMAL() || ctx.REAL || ctx.FLOAT)
+      return { value: getOriginalText(ctx), type: 'number' };
+    if (ctx.true_false() || ctx.NULL_())
+      return { value: getOriginalText(ctx), type: 'boolean' };
     return { value: getOriginalText(ctx), type: 'expression' };
   }
 
@@ -630,13 +694,19 @@ export default class SnowflakeASTGen extends SnowflakeParserVisitor {
   //   )
   //   ;
   visitInsert_statement (ctx) {
-    const [databaseName, schemaName, tableName] = ctx.object_name().accept(this);
+    const [databaseName, schemaName, tableName] = ctx
+      .object_name()
+      .accept(this);
     let columns = ctx.column_list_in_parentheses()
       ? ctx.column_list_in_parentheses().accept(this)
-      : this.findTable(schemaName, tableName)?.fields.map((field) => field.name) || [];
+      : this.findTable(schemaName, tableName)?.fields.map(
+        (field) => field.name,
+      ) || [];
 
     // Only handle values_builder, not query_statement
-    const values = ctx.values_builder() ? ctx.values_builder().accept(this) : [];
+    const values = ctx.values_builder()
+      ? ctx.values_builder().accept(this)
+      : [];
 
     const record = new TableRecord({
       schemaName,

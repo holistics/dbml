@@ -6,11 +6,18 @@ import {
   Enum, Field, Index, Table, TableRecord,
 } from '../AST';
 import {
-  COLUMN_CONSTRAINT_KIND, CONSTRAINT_TYPE, DATA_TYPE, TABLE_CONSTRAINT_KIND,
+  COLUMN_CONSTRAINT_KIND,
+  CONSTRAINT_TYPE,
+  DATA_TYPE,
+  TABLE_CONSTRAINT_KIND,
 } from '../constants';
 import { getOriginalText } from '../helpers';
 import { DEFAULT_SCHEMA_NAME } from '../../../../model_structure/config';
-import { CARDINALITY_MANY, CARDINALITY_MAYBE, normalizeQualifiedName } from '@dbml/parse';
+import {
+  CARDINALITY_MANY,
+  CARDINALITY_MAYBE,
+  normalizeQualifiedName,
+} from '@dbml/parse';
 
 const COMMAND_KIND = {
   REF: 'ref',
@@ -29,14 +36,15 @@ const findTable = (tables, schemaName, tableName) => {
   return table;
 };
 
-const escapeStr = (str) => {
-  if (str) {
-    return str.replaceAll("''", "'");
-  }
-  return str;
-};
-
 export default class PostgresASTGen extends PostgreSQLParserVisitor {
+  static unquoteString (literal) {
+    return literal.slice(1, -1).replace(/''/g, "'");
+  }
+
+  static quoteString (value) {
+    return `'${value.replace(/'/g, "''")}'`;
+  }
+
   constructor () {
     super();
     this.data = {
@@ -161,31 +169,46 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
 
     if (!ctx.opttableelementlist()) return;
 
-    const tableElements = ctx.opttableelementlist().accept(this).filter((e) => e);
+    const tableElements = ctx
+      .opttableelementlist()
+      .accept(this)
+      .filter((e) => e);
 
-    const [fieldsData, indexes, tableRefs, tableChecks] = tableElements.reduce((acc, ele) => {
-      if (ele.kind === TABLE_CONSTRAINT_KIND.FIELD) acc[0].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.INDEX) acc[1].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.FK) acc[2].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.UNIQUE) acc[1].push(ele.value);
-      else if (ele.kind === TABLE_CONSTRAINT_KIND.CHECK) acc[3].push(ele.value);
-      return acc;
-    }, [[], [], [], []]);
+    const [fieldsData, indexes, tableRefs, tableChecks] = tableElements.reduce(
+      (acc, ele) => {
+        if (ele.kind === TABLE_CONSTRAINT_KIND.FIELD) acc[0].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.INDEX)
+          acc[1].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.FK) acc[2].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.UNIQUE)
+          acc[1].push(ele.value);
+        else if (ele.kind === TABLE_CONSTRAINT_KIND.CHECK)
+          acc[3].push(ele.value);
+        return acc;
+      },
+      [[], [], [], []],
+    );
 
-    this.data.refs.push(...flatten(
-      fieldsData.map((fieldData) => fieldData.inline_refs.map((inlineRef) => {
-        inlineRef.endpoints[0].tableName = tableName;
-        inlineRef.endpoints[0].schemaName = schemaName;
-        inlineRef.endpoints[0].fieldNames = [fieldData.field.name];
-        return inlineRef;
-      })),
-    ));
+    this.data.refs.push(
+      ...flatten(
+        fieldsData.map((fieldData) =>
+          fieldData.inline_refs.map((inlineRef) => {
+            inlineRef.endpoints[0].tableName = tableName;
+            inlineRef.endpoints[0].schemaName = schemaName;
+            inlineRef.endpoints[0].fieldNames = [fieldData.field.name];
+            return inlineRef;
+          }),
+        ),
+      ),
+    );
 
-    this.data.refs.push(...tableRefs.map((tableRef) => {
-      tableRef.endpoints[0].tableName = tableName;
-      tableRef.endpoints[0].schemaName = schemaName;
-      return tableRef;
-    }));
+    this.data.refs.push(
+      ...tableRefs.map((tableRef) => {
+        tableRef.endpoints[0].tableName = tableName;
+        tableRef.endpoints[0].schemaName = schemaName;
+        return tableRef;
+      }),
+    );
 
     return new Table({
       name: tableName,
@@ -251,28 +274,40 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
     if (ctx.FOREIGN()) {
       const names = ctx.qualified_name().accept(this);
       const refTableName = last(names);
-      const refSchemaName = names.length > 1 ? names[names.length - 2] : undefined;
+      const refSchemaName =
+        names.length > 1 ? names[names.length - 2] : undefined;
 
-      const firstFieldNames = ctx.columnlist().accept(this).map((c) => c.value);
-      const secondFieldNames = ctx.column_list_()?.accept(this)?.map((c) => c.value);
+      const firstFieldNames = ctx
+        .columnlist()
+        .accept(this)
+        .map((c) => c.value);
+      const secondFieldNames = ctx
+        .column_list_()
+        ?.accept(this)
+        ?.map((c) => c.value);
 
       const keyActions = ctx.key_actions();
-      const actions = keyActions ? keyActions.accept(this) : { onDelete: null, onUpdate: null };
+      const actions = keyActions
+        ? keyActions.accept(this)
+        : { onDelete: null, onUpdate: null };
 
       return {
         kind: TABLE_CONSTRAINT_KIND.FK,
         value: {
-          endpoints: [{
-            tableName: null,
-            schemaName: null,
-            fieldNames: firstFieldNames,
-            relation: CARDINALITY_MANY,
-          }, {
-            tableName: refTableName,
-            schemaName: refSchemaName,
-            fieldNames: secondFieldNames,
-            relation: CARDINALITY_MAYBE,
-          }],
+          endpoints: [
+            {
+              tableName: null,
+              schemaName: null,
+              fieldNames: firstFieldNames,
+              relation: CARDINALITY_MANY,
+            },
+            {
+              tableName: refTableName,
+              schemaName: refSchemaName,
+              fieldNames: secondFieldNames,
+              relation: CARDINALITY_MAYBE,
+            },
+          ],
           onDelete: actions.onDelete,
           onUpdate: actions.onUpdate,
         },
@@ -327,7 +362,7 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
 
     const serialIncrementType = new Set(['serial', 'smallserial', 'bigserial']);
     const columnTypeName = type.type_name.toLowerCase();
-    if ((serialIncrementType.has(columnTypeName))) constraints.increment = true;
+    if (serialIncrementType.has(columnTypeName)) constraints.increment = true;
 
     return {
       kind: TABLE_CONSTRAINT_KIND.FIELD,
@@ -435,25 +470,34 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
     if (ctx.REFERENCES()) {
       const names = ctx.qualified_name().accept(this);
       const refTableName = last(names);
-      const refSchemaName = names.length > 1 ? names[names.length - 2] : undefined;
-      const secondFieldNames = ctx.column_list_()?.accept(this)?.map((c) => c.value);
+      const refSchemaName =
+        names.length > 1 ? names[names.length - 2] : undefined;
+      const secondFieldNames = ctx
+        .column_list_()
+        ?.accept(this)
+        ?.map((c) => c.value);
 
       const keyActions = ctx.key_actions();
-      const actions = keyActions ? keyActions.accept(this) : { onDelete: null, onUpdate: null };
+      const actions = keyActions
+        ? keyActions.accept(this)
+        : { onDelete: null, onUpdate: null };
       return {
         kind: COLUMN_CONSTRAINT_KIND.INLINE_REF,
         value: {
-          endpoints: [{
-            tableName: null,
-            schemaName: null,
-            fieldNames: null,
-            relation: CARDINALITY_MANY,
-          }, {
-            tableName: refTableName,
-            schemaName: refSchemaName,
-            fieldNames: secondFieldNames,
-            relation: CARDINALITY_MAYBE,
-          }],
+          endpoints: [
+            {
+              tableName: null,
+              schemaName: null,
+              fieldNames: null,
+              relation: CARDINALITY_MANY,
+            },
+            {
+              tableName: refTableName,
+              schemaName: refSchemaName,
+              fieldNames: secondFieldNames,
+              relation: CARDINALITY_MAYBE,
+            },
+          ],
           onDelete: actions.onDelete,
           onUpdate: actions.onUpdate,
         },
@@ -660,9 +704,11 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
       let arrayExtension = '';
       const type = ctx.simpletypename().accept(this);
 
-      if (ctx.opt_array_bounds()) arrayExtension = ctx.opt_array_bounds().accept(this);
+      if (ctx.opt_array_bounds())
+        arrayExtension = ctx.opt_array_bounds().accept(this);
 
-      if (ctx.ARRAY()) arrayExtension = `[${ctx.iconst() ? ctx.iconst().accept(this) : ''}]`;
+      if (ctx.ARRAY())
+        arrayExtension = `[${ctx.iconst() ? ctx.iconst().accept(this) : ''}]`;
       return {
         type_name: type.type + arrayExtension,
         schemaName: type.schemaName,
@@ -716,7 +762,8 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
 
   // INT_P | INTEGER | SMALLINT | BIGINT | REAL | FLOAT_P float_? | DOUBLE_P PRECISION | DECIMAL_P type_modifiers_? | DEC type_modifiers_? | NUMERIC type_modifiers_? | BOOLEAN_P
   visitNumeric (ctx) {
-    if (ctx.DOUBLE_P()) return `${ctx.DOUBLE_P().getText()} ${ctx.PRECISION().getText()}`;
+    if (ctx.DOUBLE_P())
+      return `${ctx.DOUBLE_P().getText()} ${ctx.PRECISION().getText()}`;
     return ctx.getText();
   }
 
@@ -839,7 +886,10 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
 
   // index_elem (COMMA index_elem)*
   visitIndex_params (ctx) {
-    return ctx.index_elem().map((i) => i.accept(this)).filter((col) => !!col);
+    return ctx
+      .index_elem()
+      .map((i) => i.accept(this))
+      .filter((col) => !!col);
   }
 
   /*
@@ -848,7 +898,9 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
    | OPEN_PAREN a_expr CLOSE_PAREN index_elem_options
    */
   visitIndex_elem (ctx) {
-    const sortOrder = ctx.index_elem_options().asc_desc_()?.DESC() ? { sortOrder: 'desc' } : {};
+    const sortOrder = ctx.index_elem_options().asc_desc_()?.DESC()
+      ? { sortOrder: 'desc' }
+      : {};
     if (ctx.colid()) {
       return {
         value: ctx.colid().accept(this),
@@ -857,7 +909,8 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
       };
     }
     return {
-      value: ctx.func_expr_windowless()?.getText() ?? `(${ctx.a_expr().getText()})`,
+      value:
+        ctx.func_expr_windowless()?.getText() ?? `(${ctx.a_expr().getText()})`,
       type: CONSTRAINT_TYPE.EXPRESSION,
       ...sortOrder,
     };
@@ -887,68 +940,73 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
 
       const cmds = ctx.alter_table_cmds().accept(this);
 
-      return cmds.map((cmd) => {
-        if (!cmd) return null;
-        let kind = null;
-        switch (cmd.kind) {
-          case TABLE_CONSTRAINT_KIND.FK:
-            kind = COMMAND_KIND.REF;
-            cmd.value.endpoints[0].tableName = tableName;
-            cmd.value.endpoints[0].schemaName = schemaName;
-            this.data.refs.push(cmd.value);
-            break;
-          case TABLE_CONSTRAINT_KIND.CHECK: {
-            const table = findTable(this.data.tables, schemaName, tableName);
-            if (!table) break;
-            if (!table.checks) table.checks = [];
-            table.checks.push(cmd.value);
-            break;
-          }
-          case COLUMN_CONSTRAINT_KIND.INCREMENT: {
-            const table = findTable(this.data.tables, schemaName, tableName);
-            const field = table && table.fields.find((f) => f.name === cmd.value.column);
-            if (field) field.increment = true;
-            break;
-          }
-          case TABLE_CONSTRAINT_KIND.UNIQUE:
-          case TABLE_CONSTRAINT_KIND.PK:
-          case TABLE_CONSTRAINT_KIND.INDEX: {
-            if (cmd.value.columns.length === 0) break;
-            if (!(cmd.value.pk || cmd.value.unique)) break;
-
-            kind = cmd.kind;
-            const table = findTable(this.data.tables, schemaName, tableName);
-            if (!table) break;
-            if (cmd.value.columns.length === 1 && (cmd.value.unique || cmd.value.pk)) {
-              const key = cmd.value.columns[0].value;
-              const fieldToUpdate = table.fields.find((f) => f.name === key);
-              if (fieldToUpdate) {
-                // If we have an exact match, this is a column, if not, might be an expression
-                fieldToUpdate[cmd.value.unique ? 'unique' : 'pk'] = true;
-                break;
-              }
+      return cmds
+        .map((cmd) => {
+          if (!cmd) return null;
+          let kind = null;
+          switch (cmd.kind) {
+            case TABLE_CONSTRAINT_KIND.FK:
+              kind = COMMAND_KIND.REF;
+              cmd.value.endpoints[0].tableName = tableName;
+              cmd.value.endpoints[0].schemaName = schemaName;
+              this.data.refs.push(cmd.value);
+              break;
+            case TABLE_CONSTRAINT_KIND.CHECK: {
+              const table = findTable(this.data.tables, schemaName, tableName);
+              if (!table) break;
+              if (!table.checks) table.checks = [];
+              table.checks.push(cmd.value);
+              break;
             }
-            // multi column constraint -> need to create new index
-            const index = new Index({
-              name: cmd.value.name,
-              columns: cmd.value.columns,
-              note: cmd.value.note,
-              pk: cmd.value.pk,
-              type: cmd.value.type,
-              unique: cmd.value.unique,
-            });
-            table.indexes.push(index);
-            break;
-          }
-          default:
-            break;
-        }
+            case COLUMN_CONSTRAINT_KIND.INCREMENT: {
+              const table = findTable(this.data.tables, schemaName, tableName);
+              const field = table && table.fields.find((f) => f.name === cmd.value.column);
+              if (field) field.increment = true;
+              break;
+            }
+            case TABLE_CONSTRAINT_KIND.UNIQUE:
+            case TABLE_CONSTRAINT_KIND.PK:
+            case TABLE_CONSTRAINT_KIND.INDEX: {
+              if (cmd.value.columns.length === 0) break;
+              if (!(cmd.value.pk || cmd.value.unique)) break;
 
-        return {
-          kind,
-          value: cmd.value,
-        };
-      }).filter((c) => c);
+              kind = cmd.kind;
+              const table = findTable(this.data.tables, schemaName, tableName);
+              if (!table) break;
+              if (
+                cmd.value.columns.length === 1
+                && (cmd.value.unique || cmd.value.pk)
+              ) {
+                const key = cmd.value.columns[0].value;
+                const fieldToUpdate = table.fields.find((f) => f.name === key);
+                if (fieldToUpdate) {
+                  // If we have an exact match, this is a column, if not, might be an expression
+                  fieldToUpdate[cmd.value.unique ? 'unique' : 'pk'] = true;
+                  break;
+                }
+              }
+              // multi column constraint -> need to create new index
+              const index = new Index({
+                name: cmd.value.name,
+                columns: cmd.value.columns,
+                note: cmd.value.note,
+                pk: cmd.value.pk,
+                type: cmd.value.type,
+                unique: cmd.value.unique,
+              });
+              table.indexes.push(index);
+              break;
+            }
+            default:
+              break;
+          }
+
+          return {
+            kind,
+            value: cmd.value,
+          };
+        })
+        .filter((c) => c);
     }
   }
 
@@ -1006,13 +1064,14 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
       if (objectType === COMMENT_OBJECT_TYPE.TABLE) {
         const names = ctx.any_name().accept(this);
         const tableName = last(names);
-        const schemaName = names.length > 1 ? names[names.length - 2] : undefined;
+        const schemaName =
+          names.length > 1 ? names[names.length - 2] : undefined;
 
         const table = findTable(this.data.tables, schemaName, tableName);
         if (!table) return;
 
         const note = ctx.comment_text().accept(this);
-        table.note = { value: escapeStr(note) };
+        table.note = { value: note };
       }
     }
 
@@ -1028,7 +1087,7 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
       if (!field) return;
 
       const note = ctx.comment_text().accept(this);
-      field.note = { value: escapeStr(note) };
+      field.note = { value: note };
     }
   }
 
@@ -1046,7 +1105,10 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
   // StringConstant | UnicodeEscapeStringConstant | BeginDollarStringConstant DollarText* EndDollarStringConstant | EscapeStringConstant
   visitAnysconst (ctx) {
     const value = ctx.getChild(0).getText();
-    return value.slice(1, value.length - 1);
+    // TODO: decode backslash escapes for EscapeStringConstant (E'...')
+    return ctx.StringConstant()
+      ? PostgresASTGen.unquoteString(value)
+      : value.slice(1, -1);
   }
 
   // TABLE | SEQUENCE | VIEW | MATERIALIZED VIEW | INDEX | FOREIGN TABLE | COLLATION | CONVERSION_P | STATISTICS | TEXT_P SEARCH PARSER | TEXT_P SEARCH DICTIONARY | TEXT_P SEARCH TEMPLATE | TEXT_P SEARCH CONFIGURATION
@@ -1092,7 +1154,10 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
       const enumName = last(names);
       const schemaName = names.length > 1 ? names[names.length - 2] : undefined;
 
-      const values = ctx.enum_val_list_().accept(this).map((e) => ({ name: e }));
+      const values = ctx
+        .enum_val_list_()
+        .accept(this)
+        .map((e) => ({ name: e }));
       if (!values) return;
 
       // enum is a keyworkd
@@ -1155,7 +1220,9 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
   //  | DEFAULT VALUES
   //  ;
   visitInsert_rest (ctx) {
-    const columns = ctx.insert_column_list() ? ctx.insert_column_list().accept(this) : [];
+    const columns = ctx.insert_column_list()
+      ? ctx.insert_column_list().accept(this)
+      : [];
     const rowsValue = ctx.selectstmt().accept(this) || [];
     // each sub array represents a set of value of a row
     // [
@@ -1178,7 +1245,9 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
         .map(({ value, type }) => ({ value, type }));
     };
 
-    const sanitizedRowsValue = rowsValue.filter((rowValue) => Array.isArray(rowValue)).map(sanitizeRowValue);
+    const sanitizedRowsValue = rowsValue
+      .filter((rowValue) => Array.isArray(rowValue))
+      .map(sanitizeRowValue);
 
     return { columns, values: sanitizedRowsValue };
   }
@@ -1314,7 +1383,10 @@ function collectViewDeps (visitor, selectCtx, viewName, viewSchemaName) {
   if (!selectCtx) return;
 
   const seenTables = new Set();
-  const viewKey = normalizeQualifiedName(viewSchemaName ?? DEFAULT_SCHEMA_NAME, viewName);
+  const viewKey = normalizeQualifiedName(
+    viewSchemaName ?? DEFAULT_SCHEMA_NAME,
+    viewName,
+  );
 
   // Collect all deps of this view
   const collector = new ParseTreeListener();
@@ -1327,17 +1399,30 @@ function collectViewDeps (visitor, selectCtx, viewName, viewSchemaName) {
     const srcSchema = names.length > 1 ? names[names.length - 2] : undefined;
 
     // Skip self-references and duplicates
-    const key = normalizeQualifiedName(srcSchema ?? DEFAULT_SCHEMA_NAME, srcTable);
+    const key = normalizeQualifiedName(
+      srcSchema ?? DEFAULT_SCHEMA_NAME,
+      srcTable,
+    );
     if (key === viewKey) return;
     if (seenTables.has(key)) return;
     if (!findTable(visitor.data.tables, srcSchema, srcTable)) return;
 
     seenTables.add(key);
     visitor.data.deps.push({
-      edges: [{
-        upstream: { schemaName: srcSchema, tableName: srcTable, fieldNames: [] },
-        downstream: { schemaName: viewSchemaName, tableName: viewName, fieldNames: [] },
-      }],
+      edges: [
+        {
+          upstream: {
+            schemaName: srcSchema,
+            tableName: srcTable,
+            fieldNames: [],
+          },
+          downstream: {
+            schemaName: viewSchemaName,
+            tableName: viewName,
+            fieldNames: [],
+          },
+        },
+      ],
       note: null,
       custom: {},
     });

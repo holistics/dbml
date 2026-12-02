@@ -16,6 +16,7 @@ import {
   hasWhiteSpaceOrUpperCase,
   shouldPrintSchema,
 } from './utils';
+import PostgresASTGen from '../parse/ANTLR/ASTGeneration/postgres/PostgresASTGen';
 
 // PostgreSQL built-in data types
 // Generated from PostgreSQLParser.g4 and PostgreSQLLexer.g4
@@ -175,9 +176,9 @@ class PostgresExporter {
 
         if (isNumericType(val.type)) return val.value;
         if (isBooleanType(val.type)) return String(val.value).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
-        if (isStringType(val.type) || isDateTimeType(val.type) || isBinaryType(val.type)) return `'${String(val.value).replace(/'/g, "''")}'`;
+        if (isStringType(val.type) || isDateTimeType(val.type) || isBinaryType(val.type)) return PostgresASTGen.quoteString(String(val.value));
         // Unknown type - use CAST
-        return `CAST('${String(val.value).replace(/'/g, "''")}' AS ${val.type})`;
+        return `CAST(${PostgresASTGen.quoteString(String(val.value))} AS ${val.type})`;
       };
 
       // Build the VALUES clause
@@ -203,7 +204,7 @@ class PostgresExporter {
 
       const enumValueArr = _enum.valueIds.map((valueId) => {
         const value = model.enumValues[valueId];
-        return `  '${value.name}'`;
+        return `  ${PostgresASTGen.quoteString(value.name)}`;
       });
       const enumValueStr = enumValueArr.join(',\n');
       const enumLine = `CREATE TYPE ${enumName} AS ENUM (\n${enumValueStr}\n);\n`;
@@ -283,7 +284,7 @@ class PostgresExporter {
           if (field.dbdefault.type === 'expression') {
             line += ` DEFAULT (${field.dbdefault.value})`;
           } else if (field.dbdefault.type === 'string') {
-            line += ` DEFAULT '${field.dbdefault.value}'`;
+            line += ` DEFAULT ${PostgresASTGen.quoteString(field.dbdefault.value)}`;
           } else {
             line += ` DEFAULT ${field.dbdefault.value}`;
           }
@@ -522,14 +523,14 @@ class PostgresExporter {
         case 'table': {
           line += ` TABLE ${shouldPrintSchema(schema, model)
             ? `"${schema.name}".`
-            : ''}"${table.name}" IS '${table.note.replace(/'/g, '\'\'')}'`;
+            : ''}"${table.name}" IS ${PostgresASTGen.quoteString(table.note)}`;
           break;
         }
         case 'column': {
           const field = model.fields[comment.fieldId];
           line += ` COLUMN ${shouldPrintSchema(schema, model)
             ? `"${schema.name}".`
-            : ''}"${table.name}"."${field.name}" IS '${field.note.replace(/'/g, '\'\'')}'`;
+            : ''}"${table.name}"."${field.name}" IS ${PostgresASTGen.quoteString(field.note)}`;
           break;
         }
         default:
