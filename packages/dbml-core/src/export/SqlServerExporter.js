@@ -13,6 +13,7 @@ import {
   buildNewTableName,
   shouldPrintSchema,
 } from './utils';
+import MssqlASTGen from '../parse/ANTLR/ASTGeneration/mssql/MssqlASTGen';
 
 class SqlServerExporter {
   static exportRecords (model) {
@@ -39,10 +40,10 @@ class SqlServerExporter {
 
         if (isNumericType(val.type)) return val.value;
         if (isBooleanType(val.type)) return String(val.value).toUpperCase() === 'TRUE' ? '1' : '0';
-        if (isStringType(val.type) || isDateTimeType(val.type)) return `'${val.value.replace(/'/g, "''")}'`;
+        if (isStringType(val.type) || isDateTimeType(val.type)) return MssqlASTGen.quoteString(val.value);
         if (isBinaryType(val.type)) return `0x${val.value}`; // SQL Server binary as hex
         // Unknown type - use CAST
-        return `CAST('${val.value.replace(/'/g, "''")}' AS ${val.type})`;
+        return `CAST(${MssqlASTGen.quoteString(val.value)} AS ${val.type})`;
       };
 
       // Build the VALUES clause
@@ -71,7 +72,7 @@ class SqlServerExporter {
         line = `[${field.name}] nvarchar(255) CHECK ([${field.name}] IN (`;
         const enumValues = _enum.valueIds.map((valueId) => {
           const value = model.enumValues[valueId];
-          return `'${value.name}'`;
+          return MssqlASTGen.quoteString(value.name);
         });
         line += `${enumValues.join(', ')}))`;
       } else {
@@ -116,7 +117,7 @@ class SqlServerExporter {
           if (field.dbdefault.type === 'expression') {
             line += ` DEFAULT (${field.dbdefault.value})`;
           } else if (field.dbdefault.type === 'string') {
-            line += ` DEFAULT '${field.dbdefault.value}'`;
+            line += ` DEFAULT ${MssqlASTGen.quoteString(field.dbdefault.value)}`;
           } else {
             line += ` DEFAULT (${field.dbdefault.value})`;
           }
@@ -352,7 +353,7 @@ class SqlServerExporter {
       switch (comment.type) {
         case 'table': {
           line += '@name = N\'Table_Description\',\n';
-          line += `@value = '${table.note.replace(/'/g, '\'\'')}',\n`;
+          line += `@value = ${MssqlASTGen.quoteString(table.note)},\n`;
           line += `@level0type = N'Schema', @level0name = '${shouldPrintSchema(schema, model) ? `${schema.name}` : 'dbo'}',\n`;
           line += `@level1type = N'Table',  @level1name = '${table.name}';\n`;
           break;
@@ -360,7 +361,7 @@ class SqlServerExporter {
         case 'column': {
           const field = model.fields[comment.fieldId];
           line += '@name = N\'Column_Description\',\n';
-          line += `@value = '${field.note.replace(/'/g, '\'\'')}',\n`;
+          line += `@value = ${MssqlASTGen.quoteString(field.note)},\n`;
           line += `@level0type = N'Schema', @level0name = '${shouldPrintSchema(schema, model) ? `${schema.name}` : 'dbo'}',\n`;
           line += `@level1type = N'Table',  @level1name = '${table.name}',\n`;
           line += `@level2type = N'Column', @level2name = '${field.name}';\n`;

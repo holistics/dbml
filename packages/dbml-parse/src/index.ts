@@ -52,6 +52,7 @@ export {
   splitQualifiedIdentifier,
   unescapeString,
   escapeString,
+  type EscapeStringOptions,
   formatTypedValue,
   type TypedValue,
   isValidIdentifier,

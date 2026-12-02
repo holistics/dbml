@@ -4,19 +4,15 @@ import { CompilerDiagnostics } from '../../../error';
 import OracleSqlParserVisitor from '../../parsers/oraclesql/OracleSqlParserVisitor';
 import OracleSqlParser from '../../parsers/oraclesql/OracleSqlParser';
 import {
-  Endpoint,
-  Field,
-  Index,
-  Ref,
-  Table,
-  TableRecord,
+  Endpoint, Field, Index, Ref, Table, TableRecord,
 } from '../AST';
-import {
-  CONSTRAINT_TYPE,
-  DATA_TYPE,
-} from '../constants';
+import { CONSTRAINT_TYPE, DATA_TYPE } from '../constants';
 import { getOriginalText } from '../helpers';
-import { CARDINALITY_MANY, CARDINALITY_MAYBE, normalizeQualifiedName } from '@dbml/parse';
+import {
+  CARDINALITY_MANY,
+  CARDINALITY_MAYBE,
+  normalizeQualifiedName,
+} from '@dbml/parse';
 
 // We cannot use TABLE_CONSTRAINT_KIND and COLUMN_CONSTRAINT_KIND from '../constants' as their values are indistinguishable from each other
 // For example: TABLE_CONSTRAINT_KIND.UNIQUE === COLUMN_CONSTRAINT_KIND.UNIQUE
@@ -84,27 +80,21 @@ const processIndexExpression = (e) => {
 };
 
 const createCompilerDiagnostics = (ctx, message) => {
-  return CompilerDiagnostics.create([{
-    message,
-    location: {
-      start: {
-        line: ctx.start.line,
-        column: ctx.start.column + 1,
-      },
-      end: {
-        line: ctx.stop.line,
-        column: ctx.stop.column + getOriginalText(ctx).length + 1,
+  return CompilerDiagnostics.create([
+    {
+      message,
+      location: {
+        start: {
+          line: ctx.start.line,
+          column: ctx.start.column + 1,
+        },
+        end: {
+          line: ctx.stop.line,
+          column: ctx.stop.column + getOriginalText(ctx).length + 1,
+        },
       },
     },
-  }]);
-};
-
-const unquoteString = (str, quoteChar = '"') => {
-  return !str.startsWith(quoteChar)
-    ? str
-    : str
-        .slice(1, -1) // Strip off starting and ending quotes
-        .replaceAll(`${quoteChar}${quoteChar}`, quoteChar); // Unescape quotes, in Oracle, quotes are escaped by doubling it
+  ]);
 };
 
 // Only methods for rules representing whole statements can mutate `data`:
@@ -114,6 +104,20 @@ const unquoteString = (str, quoteChar = '"') => {
 //   * insert_statement
 // All other methods must be pure
 export default class OracleSqlASTGen extends OracleSqlParserVisitor {
+  static unquote (str, quoteChar = '"') {
+    return !str.startsWith(quoteChar)
+      ? str
+      : str.slice(1, -1).replaceAll(`${quoteChar}${quoteChar}`, quoteChar);
+  }
+
+  static unquoteString (literal) {
+    return OracleSqlASTGen.unquote(literal, "'");
+  }
+
+  static quoteString (value) {
+    return `'${value.replace(/'/g, "''")}'`;
+  }
+
   constructor () {
     super();
     this.data = {
@@ -134,7 +138,9 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     if (!idExpr) return;
     const tableName = idExpr.getText().replace(/"/g, '');
     const schemaNameNode = ctx.schema_name ? ctx.schema_name() : null;
-    const schemaName = schemaNameNode ? schemaNameNode.getText().replace(/"/g, '') : undefined;
+    const schemaName = schemaNameNode
+      ? schemaNameNode.getText().replace(/"/g, '')
+      : undefined;
     const ddl = getOriginalText(ctx);
     this.data.tables.push({
       name: tableName,
@@ -151,7 +157,9 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
 
   visitCreate_materialized_view (ctx) {
     const text = ctx.getText ? ctx.getText() : '';
-    const m = text.match(/MATERIALIZEDVIEW(?:IFNOTEXISTS)?(?:"([^"]+)"\.)?"?([^("\s]+)"?/i);
+    const m = text.match(
+      /MATERIALIZEDVIEW(?:IFNOTEXISTS)?(?:"([^"]+)"\.)?"?([^("\s]+)"?/i,
+    );
     if (!m) return;
     const schemaName = m[1] || undefined;
     const tableName = m[2];
@@ -221,40 +229,64 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //   ;
   visitCreate_table (ctx) {
     const tableName = ctx.table_name().accept(this);
-    const schemaName = ctx.schema_name() ? ctx.schema_name().accept(this) : undefined;
+    const schemaName = ctx.schema_name()
+      ? ctx.schema_name().accept(this)
+      : undefined;
 
     if (ctx.relational_table()) {
       const tableElements = ctx.relational_table().accept(this);
-      const [fieldsData, indexes, tableRefs, tableChecks] = tableElements.reduce((acc, ele) => {
-        if (ele.type === TABLE_CONSTRAINT_KIND.FIELD) acc[0].push(ele.value);
-        else if ([TABLE_CONSTRAINT_KIND.INDEX, TABLE_CONSTRAINT_KIND.UNIQUE, TABLE_CONSTRAINT_KIND.PK].includes(ele.type)) acc[1].push(ele.value);
-        else if (ele.type === TABLE_CONSTRAINT_KIND.FK) acc[2].push(ele.value);
-        else if (ele.type === TABLE_CONSTRAINT_KIND.CHECK) acc[3].push(...ele.value.checks);
-        return acc;
-      }, [[], [], [], []]);
+      const [fieldsData, indexes, tableRefs, tableChecks] =
+        tableElements.reduce(
+          (acc, ele) => {
+            if (ele.type === TABLE_CONSTRAINT_KIND.FIELD)
+              acc[0].push(ele.value);
+            else if (
+              [
+                TABLE_CONSTRAINT_KIND.INDEX,
+                TABLE_CONSTRAINT_KIND.UNIQUE,
+                TABLE_CONSTRAINT_KIND.PK,
+              ].includes(ele.type)
+            )
+              acc[1].push(ele.value);
+            else if (ele.type === TABLE_CONSTRAINT_KIND.FK)
+              acc[2].push(ele.value);
+            else if (ele.type === TABLE_CONSTRAINT_KIND.CHECK)
+              acc[3].push(...ele.value.checks);
+            return acc;
+          },
+          [[], [], [], []],
+        );
 
-      this.data.refs.push(...flatten(
-        fieldsData.map((fieldData) => fieldData.inline_refs.map((inlineRef) => {
-          inlineRef.endpoints[0].tableName = tableName;
-          inlineRef.endpoints[0].schemaName = schemaName;
-          inlineRef.endpoints[0].fieldNames = [fieldData.field.name];
-          return inlineRef;
-        })),
-      ));
+      this.data.refs.push(
+        ...flatten(
+          fieldsData.map((fieldData) =>
+            fieldData.inline_refs.map((inlineRef) => {
+              inlineRef.endpoints[0].tableName = tableName;
+              inlineRef.endpoints[0].schemaName = schemaName;
+              inlineRef.endpoints[0].fieldNames = [fieldData.field.name];
+              return inlineRef;
+            }),
+          ),
+        ),
+      );
 
-      this.data.refs.push(...tableRefs.map((tableRef) => {
-        tableRef.endpoints[0].tableName = tableName;
-        tableRef.endpoints[0].schemaName = schemaName;
-        return tableRef;
-      }));
+      this.data.refs.push(
+        ...tableRefs.map((tableRef) => {
+          tableRef.endpoints[0].tableName = tableName;
+          tableRef.endpoints[0].schemaName = schemaName;
+          return tableRef;
+        }),
+      );
 
-      this.data.tables.push(new Table({
-        name: tableName,
-        schemaName,
-        fields: fieldsData.map((fd) => fd.field),
-        indexes,
-        checks: tableChecks,
-      }));
+      this.data.tables.push(
+        new Table({
+          name: tableName,
+          schemaName,
+          fields: fieldsData.map((fd) => fd.field),
+          indexes,
+          checks: tableChecks,
+        }),
+      );
     }
   }
 
@@ -299,8 +331,14 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   visitColumn_definition (ctx) {
     const name = last(ctx.column_name().accept(this));
     const type = ctx.datatype()?.accept(this) || ctx.type_name()?.accept(this);
-    if (!type) throw createCompilerDiagnostics(ctx, 'Importing a column definition without a type is not supported');
-    const constraints = (ctx.inline_constraint() || []).map((c) => c.accept(this)).filter(Boolean);
+    if (!type)
+      throw createCompilerDiagnostics(
+        ctx,
+        'Importing a column definition without a type is not supported',
+      );
+    const constraints = (ctx.inline_constraint() || [])
+      .map((c) => c.accept(this))
+      .filter(Boolean);
     if (ctx.DEFAULT()) {
       const value = ctx.expression().accept(this);
       constraints.push({
@@ -440,7 +478,12 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //  ;
   visitOut_of_line_constraint (ctx) {
     if (ctx.UNIQUE()) {
-      const columns = ctx.column_name().map((c) => ({ value: last(c.accept(this)), type: CONSTRAINT_TYPE.COLUMN }));
+      const columns = ctx
+        .column_name()
+        .map((c) => ({
+          value: last(c.accept(this)),
+          type: CONSTRAINT_TYPE.COLUMN,
+        }));
       return {
         type: TABLE_CONSTRAINT_KIND.UNIQUE,
         value: new Index({
@@ -451,7 +494,12 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
       };
     }
     if (ctx.PRIMARY()) {
-      const columns = ctx.column_name().map((c) => ({ value: last(c.accept(this)), type: CONSTRAINT_TYPE.COLUMN }));
+      const columns = ctx
+        .column_name()
+        .map((c) => ({
+          value: last(c.accept(this)),
+          type: CONSTRAINT_TYPE.COLUMN,
+        }));
       return {
         type: TABLE_CONSTRAINT_KIND.PK,
         value: new Index({
@@ -505,7 +553,10 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //  : FOREIGN KEY paren_column_list references_clause on_delete_clause?
   //  ;
   visitForeign_key_clause (ctx) {
-    const firstFieldNames = ctx.paren_column_list().accept(this).map((c) => last(c));
+    const firstFieldNames = ctx
+      .paren_column_list()
+      .accept(this)
+      .map((c) => last(c));
     const ref = ctx.references_clause().accept(this);
     ref.endpoints[0].fieldNames = firstFieldNames;
     if (ctx.on_delete_clause()) {
@@ -521,11 +572,19 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //  : REFERENCES tableview_name paren_column_list? (ON DELETE (CASCADE | SET NULL_))?
   //  ;
   visitReferences_clause (ctx) {
-    if (!ctx.paren_column_list()) throw createCompilerDiagnostics(ctx.tableview_name(), 'Importing a foreign key with implicit referenced columns is not supported');
+    if (!ctx.paren_column_list())
+      throw createCompilerDiagnostics(
+        ctx.tableview_name(),
+        'Importing a foreign key with implicit referenced columns is not supported',
+      );
     const names = ctx.tableview_name().accept(this);
     const refTableName = last(names);
-    const refSchemaName = names.length > 1 ? names[names.length - 2] : undefined;
-    const secondFieldNames = ctx.paren_column_list().accept(this).map((c) => last(c));
+    const refSchemaName =
+      names.length > 1 ? names[names.length - 2] : undefined;
+    const secondFieldNames = ctx
+      .paren_column_list()
+      .accept(this)
+      .map((c) => last(c));
 
     return new Ref({
       endpoints: [
@@ -560,7 +619,9 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   visitCheck_constraint (ctx) {
     const expression = getOriginalText(ctx.condition());
     return {
-      type: ctx.isColumn ? COLUMN_CONSTRAINT_KIND.CHECK : TABLE_CONSTRAINT_KIND.CHECK,
+      type: ctx.isColumn
+        ? COLUMN_CONSTRAINT_KIND.CHECK
+        : TABLE_CONSTRAINT_KIND.CHECK,
       value: {
         checks: [
           {
@@ -584,7 +645,9 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //  ;
   visitTableview_name (ctx) {
     const schema = ctx.id_expression() ? [ctx.identifier().accept(this)] : [];
-    const table = ctx.id_expression() ? ctx.id_expression().accept(this) : ctx.identifier().accept(this);
+    const table = ctx.id_expression()
+      ? ctx.id_expression().accept(this)
+      : ctx.identifier().accept(this);
     return [...schema, table];
   }
 
@@ -597,12 +660,14 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   }
 
   visitColumn_name (ctx) {
-    return [ctx.identifier().accept(this)].concat(ctx.id_expression().map((i) => i.accept(this)));
+    return [ctx.identifier().accept(this)].concat(
+      ctx.id_expression().map((i) => i.accept(this)),
+    );
   }
 
   visitIdentifier (ctx) {
     const text = getOriginalText(ctx);
-    return unquoteString(text);
+    return OracleSqlASTGen.unquote(text);
   }
 
   visitType_name (ctx) {
@@ -618,7 +683,7 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   visitDatatype (ctx) {
     const typeName = getOriginalText(ctx);
     return {
-      type_name: unquoteString(typeName),
+      type_name: OracleSqlASTGen.unquote(typeName),
     };
   }
 
@@ -631,7 +696,10 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     const schemaName = names.length > 1 ? names[names.length - 2] : undefined;
     const table = findTable(this.data.tables, schemaName, tableName);
     if (!table) {
-      throw createCompilerDiagnostics(ctx.tableview_name(), `Table "${tableName}" not found`);
+      throw createCompilerDiagnostics(
+        ctx.tableview_name(),
+        `Table "${tableName}" not found`,
+      );
     }
     const note = ctx.quoted_string().accept(this);
     table.note = { value: note };
@@ -650,11 +718,17 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
 
     const table = findTable(this.data.tables, schemaName, tableName);
     if (!table) {
-      throw createCompilerDiagnostics(ctx.column_name(), `Table "${tableName}" not found`);
+      throw createCompilerDiagnostics(
+        ctx.column_name(),
+        `Table "${tableName}" not found`,
+      );
     }
     const field = findColumn(table, columnName);
     if (!field) {
-      throw createCompilerDiagnostics(ctx.column_name(), `Column "${columnName}" not found in table "${tableName}"`);
+      throw createCompilerDiagnostics(
+        ctx.column_name(),
+        `Column "${columnName}" not found in table "${tableName}"`,
+      );
     }
     const note = ctx.quoted_string().accept(this);
     field.note = { value: note };
@@ -670,7 +744,10 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     const schemaName = names.length > 1 ? names[names.length - 2] : undefined;
     const table = findTable(this.data.tables, schemaName, tableName);
     if (!table) {
-      throw createCompilerDiagnostics(ctx.tableview_name(), `Table "${tableName}" not found`);
+      throw createCompilerDiagnostics(
+        ctx.tableview_name(),
+        `Table "${tableName}" not found`,
+      );
     }
 
     function handleConstraint (column, constraint) {
@@ -724,11 +801,16 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     }
 
     if (ctx.constraint_clauses() || ctx.column_clauses()) {
-      const res = ctx.constraint_clauses() ? [{ column: null, constraints: ctx.constraint_clauses().accept(this) }] : ctx.column_clauses().accept(this);
+      const res = ctx.constraint_clauses()
+        ? [{ column: null, constraints: ctx.constraint_clauses().accept(this) }]
+        : ctx.column_clauses().accept(this);
       res.forEach((r) => {
         const column = r.column !== null ? findColumn(table, r.column) : null;
         if (r.column !== null && !column) {
-          throw createCompilerDiagnostics(ctx.tableview_name(), `Column "${r.column}" not found on Table "${tableName}"`);
+          throw createCompilerDiagnostics(
+            ctx.tableview_name(),
+            `Column "${r.column}" not found on Table "${tableName}"`,
+          );
         }
         r.constraints.forEach((c) => handleConstraint.bind(this)(column, c));
       });
@@ -752,10 +834,15 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   visitAdd_modify_drop_column_clauses (ctx) {
     const constraints = [];
     if (ctx.constraint_clauses()) {
-      constraints.push({ column: null, constraints: ctx.constraint_clauses().flatMap((c) => c.accept(this)) });
+      constraints.push({
+        column: null,
+        constraints: ctx.constraint_clauses().flatMap((c) => c.accept(this)),
+      });
     }
     if (ctx.modify_column_clauses()) {
-      constraints.push(...ctx.modify_column_clauses().flatMap((c) => c.accept(this)));
+      constraints.push(
+        ...ctx.modify_column_clauses().flatMap((c) => c.accept(this)),
+      );
     }
     return constraints;
   }
@@ -803,7 +890,10 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //   ;
   visitConstraint_clauses (ctx) {
     if (ctx.out_of_line_constraint()) {
-      return ctx.out_of_line_constraint().map((c) => c.accept(this)).filter(Boolean);
+      return ctx
+        .out_of_line_constraint()
+        .map((c) => c.accept(this))
+        .filter(Boolean);
     }
     if (ctx.out_of_line_ref_constraint()) {
       return [ctx.out_of_line_ref_constraint().accept(this)];
@@ -832,7 +922,10 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
 
     const table = findTable(this.data.tables, schemaName, tableName);
     if (!table) {
-      throw createCompilerDiagnostics(ctx.table_index_clause(), `Table ${tableName} not found`);
+      throw createCompilerDiagnostics(
+        ctx.table_index_clause(),
+        `Table ${tableName} not found`,
+      );
     }
 
     if (!table.indexes) table.indexes = [];
@@ -853,7 +946,8 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     const names = ctx.tableview_name().accept(this);
     const columns = ctx.index_expr().map((i) => ({
       ...i.accept(this),
-      ...(ctx.children[ctx.children.indexOf(i) + 1]?.symbol?.type === OracleSqlParser.DESC && { sortOrder: 'desc' }),
+      ...(ctx.children[ctx.children.indexOf(i) + 1]?.symbol?.type
+        === OracleSqlParser.DESC && { sortOrder: 'desc' }),
     }));
     return {
       names,
@@ -865,7 +959,7 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   //   : id_expression
   //   ;
   visitConstraint_name (ctx) {
-    return unquoteString(getOriginalText(ctx));
+    return OracleSqlASTGen.unquote(getOriginalText(ctx));
   }
 
   visitIndex_name (ctx) {
@@ -934,7 +1028,10 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     }
 
     // Collect all insert elements from INSERT ALL statement
-    const elements = ctx.multi_table_element().map((element) => element.accept(this)).filter(Boolean);
+    const elements = ctx
+      .multi_table_element()
+      .map((element) => element.accept(this))
+      .filter(Boolean);
 
     // Group elements by table, schema, and columns to combine multiple rows into single records
     const recordsMap = new Map();
@@ -998,7 +1095,14 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     const names = ctx.general_table_ref().accept(this);
     const tableName = last(names);
     const schemaName = names.length > 1 ? names[names.length - 2] : undefined;
-    const columns = ctx.paren_column_list() ? ctx.paren_column_list().accept(this).map((c) => last(c)) : findTable(this.data.tables, schemaName, tableName)?.fields.map((field) => field.name);
+    const columns = ctx.paren_column_list()
+      ? ctx
+          .paren_column_list()
+          .accept(this)
+          .map((c) => last(c))
+      : findTable(this.data.tables, schemaName, tableName)?.fields.map(
+          (field) => field.name,
+        );
     return {
       tableName,
       schemaName,
@@ -1027,10 +1131,13 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   visitValues_clause (ctx) {
     const expressions = ctx.expressions_().accept(this);
     return {
-      values: [expressions.map((e) => ({
-        value: e.type !== CONSTRAINT_TYPE.COLUMN ? e.value : e.rawValue,
-        type: e.type !== CONSTRAINT_TYPE.COLUMN ? e.type : DATA_TYPE.EXPRESSION,
-      }))],
+      values: [
+        expressions.map((e) => ({
+          value: e.type !== CONSTRAINT_TYPE.COLUMN ? e.value : e.rawValue,
+          type:
+            e.type !== CONSTRAINT_TYPE.COLUMN ? e.type : DATA_TYPE.EXPRESSION,
+        })),
+      ],
     };
   }
 
@@ -1040,7 +1147,7 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
 
   visitId_expression (ctx) {
     const text = getOriginalText(ctx);
-    return unquoteString(text);
+    return OracleSqlASTGen.unquote(text);
   }
 
   // expression
@@ -1059,7 +1166,7 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     if (ctx.CHAR_STRING()) {
       return {
         type: DATA_TYPE.STRING,
-        value: unquoteString(value, "'"), // string literals use single quotes
+        value: OracleSqlASTGen.unquoteString(value),
       };
     }
     if (ctx.TRUE()) {
@@ -1089,8 +1196,8 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
     if (ctx.column_name()) {
       return {
         type: CONSTRAINT_TYPE.COLUMN,
-        rawValue: unquoteString(value),
-        value: unquoteString(getOriginalText(ctx.column_name())),
+        rawValue: OracleSqlASTGen.unquote(value),
+        value: OracleSqlASTGen.unquote(getOriginalText(ctx.column_name())),
       };
     }
     return {
@@ -1100,11 +1207,11 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
   }
 
   visitQuoted_string (ctx) {
-    return unquoteString(getOriginalText(ctx), "'"); // string literals use single quotes
+    return OracleSqlASTGen.unquoteString(getOriginalText(ctx));
   }
 
   visitRegular_id (ctx) {
-    return unquoteString(getOriginalText(ctx), '"');
+    return OracleSqlASTGen.unquote(getOriginalText(ctx));
   }
 }
 
@@ -1123,7 +1230,10 @@ function collectViewDeps (visitor, selectCtx, viewName, viewSchemaName) {
 
     const names = node.accept(visitor);
     const srcTable = Array.isArray(names) ? last(names) : names;
-    const srcSchema = Array.isArray(names) && names.length > 1 ? names[names.length - 2] : undefined;
+    const srcSchema =
+      Array.isArray(names) && names.length > 1
+        ? names[names.length - 2]
+        : undefined;
 
     // Skip self-references and duplicates
     const key = normalizeQualifiedName(srcSchema ?? '', srcTable);
@@ -1133,10 +1243,20 @@ function collectViewDeps (visitor, selectCtx, viewName, viewSchemaName) {
 
     seenTables.add(key);
     visitor.data.deps.push({
-      edges: [{
-        upstream: { schemaName: srcSchema, tableName: srcTable, fieldNames: [] },
-        downstream: { schemaName: viewSchemaName, tableName: viewName, fieldNames: [] },
-      }],
+      edges: [
+        {
+          upstream: {
+            schemaName: srcSchema,
+            tableName: srcTable,
+            fieldNames: [],
+          },
+          downstream: {
+            schemaName: viewSchemaName,
+            tableName: viewName,
+            fieldNames: [],
+          },
+        },
+      ],
       note: null,
       custom: {},
     });
