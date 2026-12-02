@@ -1,0 +1,11 @@
+Table products {
+  id integer [pk]
+  price number
+  weight binary_float
+  score binary_double
+}
+
+Records products(price, weight, score) {
+  29.99, 1.5, 4.5
+  -10.50, -0.75, -3.2
+}

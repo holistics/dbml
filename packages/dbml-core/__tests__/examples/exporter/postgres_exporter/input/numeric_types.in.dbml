@@ -1,0 +1,14 @@
+Table products {
+  id serial [pk]
+  quantity int2
+  total int8
+  price "double precision"
+  weight float4
+  score float8
+  cost money
+}
+
+Records products(quantity, total, price, weight, score, cost) {
+  100, 50000, 29.99, 1.5, 4.5, 9.99
+  -5, -1000, -10.50, -0.75, -3.2, -5.00
+}
