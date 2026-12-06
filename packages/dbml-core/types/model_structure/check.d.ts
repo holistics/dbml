@@ -19,6 +19,7 @@ declare class Check extends Element {
     table: Table;
     column: Field | null;
     injectedPartial: TablePartial | null;
+    id: number;
 
     constructor({ token, name, expression, table, column, injectedPartial }: RawCheck);
     generateId(): void;
