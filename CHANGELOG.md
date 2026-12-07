@@ -1,3 +1,22 @@
+## v13.1.1 (2026-12-07)
+
+#### :bug: Bug Fix
+* `dbml-core`, `dbml-parse`
+  * [#1066](https://github.com/holistics/dbml/pull/1066) fix: recognize MySQL unsigned types as numeric in record export ([@huydo862003](https://github.com/huydo862003))
+  * [#1062](https://github.com/holistics/dbml/pull/1062) fix: escape quotes in string defaults on export and unescape them on import ([@jayhemnani9910](https://github.com/jayhemnani9910))
+* `dbml-core`
+  * [#1065](https://github.com/holistics/dbml/pull/1065) fix(mysql): don't put the schema in generated index names ([@sagarrsharmaa](https://github.com/sagarrsharmaa))
+
+#### :robot: Dependencies Update
+* `dbml-connector`
+  * [#1079](https://github.com/holistics/dbml/pull/1079) chore(deps): bump mysql2 to v3.26.1 in dbml-connector to fix security issue ([@xuantho573](https://github.com/xuantho573))
+
+#### Committers: 4
+- Huy Do Nguyen An ([@huydo862003](https://github.com/huydo862003))
+- Jay Hemnani ([@jayhemnani9910](https://github.com/jayhemnani9910))
+- Tho Nguyen Xuan ([@xuantho573](https://github.com/xuantho573))
+- sagarr sharmaa ([@sagarrsharmaa](https://github.com/sagarrsharmaa))
+
 ## v13.1.0 (2026-11-27)
 
 #### :memo: Documentation
