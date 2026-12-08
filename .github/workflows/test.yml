@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:15-bullseye
+        image: index.docker.io/library/postgres@sha256:4ce70bcb2c05817a09b9919fc440878cf893cfb5623cd05023778a67644ea81d # ratchet:postgres:15-bullseye
         env:
           POSTGRES_USER: dbml
           POSTGRES_PASSWORD: testtest
@@ -42,7 +42,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       mssql:
-        image: mcr.microsoft.com/mssql/server:2019-latest
+        image: mcr.microsoft.com/mssql/server:2019-latest@sha256:debdc21628cddd1a4433371c601c8dee9bad3533ae8b18fe9dc8c5596368b10d # ratchet:mcr.microsoft.com/mssql/server:2019-latest
         env:
           ACCEPT_EULA: Y
           SA_PASSWORD: dbml.123.123
@@ -54,7 +54,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       mysql-8.0:
-        image: mysql:8.0
+        image: index.docker.io/library/mysql@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b # ratchet:mysql:8.0
         env:
           MYSQL_DATABASE: dbml_test
           MYSQL_ROOT_PASSWORD: root
@@ -66,7 +66,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       oracle:
-        image: gvenzl/oracle-xe:21-slim-faststart
+        image: index.docker.io/gvenzl/oracle-xe@sha256:f82bccdf6020d27373fdf0e93046b63eb3f777a0289e329d9839feebaf4555de # ratchet:gvenzl/oracle-xe:21-slim-faststart
         env:
           ORACLE_PASSWORD: root
           ORACLE_DATABASE: dbml_test
@@ -82,8 +82,8 @@ jobs:
 
     steps:
     - name: Setup Oracle Instant Client
-      uses: iamazeem/setup-oracle-instant-client-action@v2
-    - uses: actions/checkout@v3
+      uses: iamazeem/setup-oracle-instant-client-action@08d3317df052ff23659dddbe5633d6c3f937ba90 # ratchet:iamazeem/setup-oracle-instant-client-action@v2
+    - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
     - name: Import DDL to Postgres
       run: |
         psql -h localhost -U dbml -d dbml_test -f packages/dbml-cli/__tests__/db2dbml/postgres/schema.sql
@@ -99,7 +99,7 @@ jobs:
       run: |
         sqlplus -s dbml/root@localhost:1521/dbml_test @packages/dbml-cli/__tests__/db2dbml/oracle/schema.sql
     - name: Use Node.js 22.x
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # ratchet:actions/setup-node@v3
       with:
         node-version: 22.x
         cache: "yarn"
@@ -114,7 +114,7 @@ jobs:
       run: npx tsx@4.19.4 .github/workflows/scripts/collect-coverage.mts
     - name: Upload coverage test
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # ratchet:actions/upload-artifact@v4
       with:
         name: coverage-report.md
         path: ./coverage-report.md
@@ -126,9 +126,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
     - name: Use Node.js 22.x
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # ratchet:actions/setup-node@v3
       with:
         node-version: 22.x
         cache: "yarn"
@@ -151,12 +151,12 @@ jobs:
     needs: build
     steps:
     - name: Download test coverage
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # ratchet:actions/download-artifact@v4
       with:
         name: coverage-report.md
         path: ./coverage-report.md
     - name: Comment PR with coverage report
-      uses: marocchino/sticky-pull-request-comment@v2
+      uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # ratchet:marocchino/sticky-pull-request-comment@v2
       if: github.event_name == 'pull_request'
       with:
         header: coverage-report
