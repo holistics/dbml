@@ -8,6 +8,9 @@ on:
       - 'dbml-homepage/**'
       - 'dbml-playground/**'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Homepage and Playground

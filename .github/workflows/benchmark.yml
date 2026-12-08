@@ -7,6 +7,10 @@ on:
     paths:
       - "packages/dbml-parse/**"
 
+permissions:
+  contents: read
+  pull-requests: write # sticky-pull-request-comment posts the benchmark report
+
 jobs:
   benchmark:
     runs-on: blacksmith-2vcpu-ubuntu-2204

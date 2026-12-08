@@ -2,6 +2,9 @@ name: Deploy DBML Homepage with Playground to GitHub Pages
 
 on: workflow_dispatch
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Homepage and Playground

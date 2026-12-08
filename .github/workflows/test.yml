@@ -7,6 +7,9 @@ on:
   pull_request:
     branches: [master]
     types: [opened, synchronize]
+permissions:
+  contents: read
+
 jobs:
   detect-changes:
     uses: ./.github/workflows/detect-changes.yml
@@ -145,6 +148,8 @@ jobs:
       run: npx vitest run __tests__/windows.test.ts
 
   comment-coverage:
+    permissions:
+      pull-requests: write # sticky-pull-request-comment posts the coverage report
     runs-on: blacksmith-2vcpu-ubuntu-2204
     timeout-minutes: 5
     continue-on-error: true

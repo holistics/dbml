@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize]
     paths-ignore:
       - 'dbml-homepage/**'
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: blacksmith-2vcpu-ubuntu-2204
