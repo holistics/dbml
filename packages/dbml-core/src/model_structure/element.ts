@@ -33,6 +33,7 @@ class ElementError extends Error {
 }
 
 class Element {
+  declare id: number;
   token: Token;
   selection: any;
 
