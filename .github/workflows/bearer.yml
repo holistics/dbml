@@ -13,6 +13,8 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
+        with:
+          persist-credentials: false
       - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # ratchet:reviewdog/action-setup@v1
         with:
           reviewdog_version: v0.21.3

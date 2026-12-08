@@ -87,6 +87,8 @@ jobs:
     - name: Setup Oracle Instant Client
       uses: iamazeem/setup-oracle-instant-client-action@08d3317df052ff23659dddbe5633d6c3f937ba90 # ratchet:iamazeem/setup-oracle-instant-client-action@v2
     - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
+      with:
+        persist-credentials: false
     - name: Import DDL to Postgres
       run: |
         psql -h localhost -U dbml -d dbml_test -f packages/dbml-cli/__tests__/db2dbml/postgres/schema.sql
@@ -130,6 +132,8 @@ jobs:
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
+      with:
+        persist-credentials: false
     - name: Use Node.js 22.x
       uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # ratchet:actions/setup-node@v3
       with:

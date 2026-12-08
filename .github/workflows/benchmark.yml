@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # ratchet:actions/checkout@v4
         with:
+          persist-credentials: false
           # Fetch full history so we can checkout master for comparison
           fetch-depth: 0
 

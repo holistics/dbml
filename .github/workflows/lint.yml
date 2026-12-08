@@ -18,6 +18,7 @@ jobs:
     steps:
     - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
       with:
+        persist-credentials: false
         # We need to fetch all history to include the master branch, which is used to run git diff
         # https://github.com/actions/checkout?tab=readme-ov-file#fetch-all-history-for-all-tags-and-branches
         fetch-depth: 0
