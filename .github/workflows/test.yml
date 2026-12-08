@@ -123,7 +123,7 @@ jobs:
   windows:
     needs: detect-changes
     if: needs.detect-changes.outputs.relevant == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
