@@ -307,15 +307,15 @@ class OracleExporter {
       line += `  "${fieldName}" ${fieldType},\n`;
     });
 
-    const key1s = [...firstTableFieldsMap.keys()].join('`, `');
-    const key2s = [...secondTableFieldsMap.keys()].join('`, `');
+    const key1s = [...firstTableFieldsMap.keys()].join('", "');
+    const key2s = [...secondTableFieldsMap.keys()].join('", "');
     line += `  PRIMARY KEY ("${key1s}", "${key2s}")\n);\n`;
 
     return line;
   }
 
   static buildForeignKeyManyToMany (foreignEndpointTableName, foreignEndpointFields, refEndpointTableName, refEndpointFieldsString) {
-    const foreignEndpointFieldsString = [...foreignEndpointFields.keys()].join('`, `');
+    const foreignEndpointFieldsString = [...foreignEndpointFields.keys()].join('", "');
     const line = `ALTER TABLE ${foreignEndpointTableName} ADD FOREIGN KEY ("${foreignEndpointFieldsString}") REFERENCES ${refEndpointTableName} ${refEndpointFieldsString} DEFERRABLE INITIALLY IMMEDIATE;\n`;
     return line;
   }
