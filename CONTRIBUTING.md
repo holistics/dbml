@@ -56,6 +56,10 @@ Example of running test for @dbml/cli:
     lerna success run Ran npm script 'test' in 1 package in 82.1s:
     lerna success - @dbml/cli
 
+### Updating the GitHub Actions workflows
+
+`.github/workflows/actions.lock` records the commit of every action the workflows use. After changing a `uses:` line, run `gh actions-lock --no-narrow` at the repository root and commit the updated lockfile with your change, otherwise the job will not start. The command is a GitHub CLI extension, installed once with `gh extension install github/gh-actions-lock`.
+
 ## Pull Requests Process
 
 - Follow all instructions in the [template](https://github.com/holistics/dbml/blob/master/.github/PULL_REQUEST_TEMPLATE.md)
