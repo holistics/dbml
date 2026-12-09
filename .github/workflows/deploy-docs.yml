@@ -2,6 +2,9 @@ name: Deploy DBML Homepage with Playground to GitHub Pages
 
 on: workflow_dispatch
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Homepage and Playground
@@ -9,6 +12,8 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # ratchet:actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node environment
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # ratchet:actions/setup-node@v4

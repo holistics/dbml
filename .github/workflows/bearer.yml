@@ -13,18 +13,37 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # ratchet:actions/checkout@v3
+        with:
+          persist-credentials: false
       - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # ratchet:reviewdog/action-setup@v1
         with:
           reviewdog_version: v0.21.3
+      # bearer/bearer-action installs the newest Bearer through a script fetched from
+      # its main branch at run time. Install a release by version and checksum instead.
+      - name: Install Bearer
+        env:
+          VERSION: 2.1.3
+          SHA256: 974d4ad7bb71bc578675684d444e345e8fbad91c85557aac035406ef5cc04c68
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/bearer.tar.gz" \
+            "https://github.com/Bearer/bearer/releases/download/v${VERSION}/bearer_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/bearer.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/bearer.tar.gz" -C "$RUNNER_TEMP" bearer
       # I would like to include the bearer.ignore
       - name: Run Report
         id: report
-        uses: bearer/bearer-action@828eeb928ce2f4a7ca5ed57fb8b59508cb8c79bc # ratchet:bearer/bearer-action@v2
-        with:
-          format: rdjson
-          output: rd.json
-          diff: true
-          config-file: 'bearer.yml'
+        env:
+          BEARER_FORMAT: rdjson
+          BEARER_OUTPUT: rd.json
+          BEARER_CONFIG_FILE: bearer.yml
+          BEARER_HIDE_PROGRESS_BAR: "true"
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CURRENT_BRANCH: ${{ github.head_ref }}
+          DIFF_BASE_BRANCH: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: $RUNNER_TEMP/bearer scan .
       - name: Run reviewdog
         if: always()
         env:

@@ -15,6 +15,9 @@ on:
         description: Space-separated matching files that still exist (deleted files excluded)
         value: ${{ jobs.detect.outputs.files }}
 
+permissions:
+  contents: read
+
 jobs:
   detect:
     runs-on: blacksmith-2vcpu-ubuntu-2204
