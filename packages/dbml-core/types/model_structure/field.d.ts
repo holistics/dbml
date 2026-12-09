@@ -44,6 +44,7 @@ declare class Field extends Element {
     unique: boolean;
     pk: boolean;
     dbState: DbState;
+    id: number;
     not_null: boolean;
     note: string;
     noteToken: Token;

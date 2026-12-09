@@ -24,6 +24,7 @@ declare class Index extends Element {
     noteToken: Token;
     table: Table;
     dbState: DbState;
+    id: number;
     injectedPartial: TablePartial;
     constructor({ columns, type, unique, pk, token, name, note, table }: RawIndex);
     generateId(): void;

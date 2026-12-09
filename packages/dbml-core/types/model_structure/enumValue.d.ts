@@ -14,6 +14,7 @@ declare class EnumValue extends Element {
     noteToken: Token;
     _enum: Enum;
     dbState: DbState;
+    id: number;
     constructor({ name, token, note, _enum }: RawEnumValue);
     generateId(): void;
     export(): {
