@@ -573,7 +573,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     };
   }
 
-  // typeName = (DATE | TINYBLOB | MEDIUMBLOB | LONGBLOB | BOOL | BOOLEAN | SERIAL)
+  // typeName = (DATE | TINYBLOB | MEDIUMBLOB | LONGBLOB | BOOL | BOOLEAN | SERIAL | UUID)
   visitSimpleDataType (ctx) {
     const typeName = ctx.typeName.text;
 

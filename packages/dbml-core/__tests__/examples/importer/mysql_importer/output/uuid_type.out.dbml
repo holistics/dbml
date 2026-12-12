@@ -1,0 +1,16 @@
+Table "clients" {
+  "id" uuid [pk, not null, default: `uuid()`]
+  "api_key" uuid [not null]
+  "parent_id" UUID [note: 'Parent client']
+
+  Indexes {
+    api_key [unique, name: "clients_api_key"]
+  }
+}
+
+Table "sessions" {
+  "uuid" uuid [pk]
+  "client_id" uuid [not null]
+}
+
+Ref:"clients"."id" <? "sessions"."client_id"
