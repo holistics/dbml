@@ -492,6 +492,33 @@ When multiple partials define the same field, setting or index, DBML resolves co
 1. Local Table Definition: Fields, settings and indexes defined directly in the table override those from partials.
 2. Last Injected Partial: If a conflict exists between partials, the definition from the last-injected partial (in source order) takes precedence.
 
+**Relationships**
+
+Inline refs on partial fields (`[ref: > users.id]`) are added to every table that injects the partial.
+
+For a composite foreign key, use the partial as an endpoint of a top-level `Ref`. Every table that injects the partial gets the same relationship:
+
+```text
+Table relationship {
+  customer_id bigint
+  employee_id bigint
+}
+
+TablePartial rel {
+  customer_id bigint
+  employee_id bigint
+}
+
+Ref: rel.(customer_id, employee_id) > relationship.(customer_id, employee_id)
+
+Table preferred_relationship {
+  ~rel
+  category text
+}
+```
+
+Here `preferred_relationship.(customer_id, employee_id)` references `relationship.(customer_id, employee_id)`. A table that overrides all of the partial's ref columns doesn't get the relationship. A `Ref` can't connect two different partials.
+
 ## Data Sample
 
 `Records` allows you to define sample data for your tables directly in DBML. This is useful for documentation, testing, and providing example data for your database schema.

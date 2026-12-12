@@ -6,7 +6,7 @@ class TablePartial extends Element {
    * @param {import('../../types/model_structure/tablePartial').RawTablePartial} param0
    */
   constructor ({
-    name, note, fields = [], indexes = [], checks = [], token, headerColor, noteToken = null, dbState,
+    name, note, fields = [], indexes = [], checks = [], refs = [], token, headerColor, noteToken = null, dbState,
   } = {}) {
     super(token);
     /** @type {string} */
@@ -23,6 +23,8 @@ class TablePartial extends Element {
     this.indexes = indexes;
     /** @type {any[]} */
     this.checks = checks;
+    /** @type {any[]} */
+    this.refs = refs;
     /** @type {import('../../types/model_structure/dbState').default} */
     this.dbState = dbState;
     this.generateId();
