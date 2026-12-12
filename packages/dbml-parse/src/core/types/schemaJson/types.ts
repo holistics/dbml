@@ -367,6 +367,8 @@ export interface TablePartial {
   token: TokenPosition;
   indexes: Index[];
   checks: Check[];
+  // Standalone Refs with this TablePartial as an endpoint, applied to every Table injecting it
+  refs: Ref[];
   headerColor?: Color;
   note?: {
     value: string;

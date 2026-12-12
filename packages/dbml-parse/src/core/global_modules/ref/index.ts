@@ -112,7 +112,7 @@ export function nodeRefereeOfRefEndpoint (compiler: Compiler, globalSymbol: Node
         ? (leftExpr as InfixExpressionNode).rightExpression ?? leftExpr
         : leftExpr;
       const tableSymbol = compiler.nodeReferee(tableNode).getFiltered(UNHANDLED);
-      if (tableSymbol?.isKind(SymbolKind.Table)) {
+      if (tableSymbol?.isKind(SymbolKind.Table) || tableSymbol?.isKind(SymbolKind.TablePartial)) {
         const symbol = compiler.lookupMembers(tableSymbol, SymbolKind.Column, name);
         if (symbol) {
           return Report.create(symbol);
@@ -121,8 +121,9 @@ export function nodeRefereeOfRefEndpoint (compiler: Compiler, globalSymbol: Node
         const fullname = tableSymbol.declaration
           ? compiler.nodeFullname(tableSymbol.declaration).getFiltered(UNHANDLED)?.join('.') ?? tableSymbol.name
           : tableSymbol.name;
+        const kind = tableSymbol.isKind(SymbolKind.TablePartial) ? 'TablePartial' : 'Table';
         return new Report(undefined, [
-          new CompileError(CompileErrorCode.BINDING_ERROR, `Column '${name}' does not exist in Table '${fullname}'`, node),
+          new CompileError(CompileErrorCode.BINDING_ERROR, `Column '${name}' does not exist in ${kind} '${fullname}'`, node),
         ]);
       }
     }
@@ -156,6 +157,16 @@ export function nodeRefereeOfRefEndpoint (compiler: Compiler, globalSymbol: Node
         new CompileError(CompileErrorCode.BINDING_ERROR, `Column '${name}' does not exist in Table '${left.declaration ? compiler.nodeFullname(left.declaration).getFiltered(UNHANDLED)?.join('.') ?? left.name : left.name}'`, node),
       ]);
     }
+    if (left.isKind(SymbolKind.TablePartial)) {
+      const symbol = compiler.lookupMembers(left, SymbolKind.Column, name);
+      if (symbol) {
+        return Report.create(symbol);
+      }
+
+      return new Report(undefined, [
+        new CompileError(CompileErrorCode.BINDING_ERROR, `Column '${name}' does not exist in TablePartial '${left.name}'`, node),
+      ]);
+    }
 
     return new Report(undefined);
   }
@@ -183,6 +194,12 @@ export function nodeRefereeOfRefEndpoint (compiler: Compiler, globalSymbol: Node
     const symbol = compiler.lookupMembers(globalSymbol, SymbolKind.Table, name);
     if (symbol) {
       return Report.create(symbol);
+    }
+    // A Ref endpoint can be a TablePartial: the Ref is applied to every Table injecting it
+    const partialSymbol = (schemaSymbol && compiler.lookupMembers(schemaSymbol, SymbolKind.TablePartial, name))
+      || compiler.lookupMembers(globalSymbol, SymbolKind.TablePartial, name);
+    if (partialSymbol) {
+      return Report.create(partialSymbol);
     }
 
     return new Report(undefined, [

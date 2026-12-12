@@ -1,0 +1,16 @@
+TablePartial P1 {
+  a int
+  b int
+}
+
+TablePartial P2 {
+  a int
+  b int
+}
+
+Ref: P1.(a, b) <> P2.(a, b)
+
+Table T {
+  ~P1
+  ~P2
+}

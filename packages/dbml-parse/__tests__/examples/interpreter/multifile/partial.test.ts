@@ -162,3 +162,48 @@ use { table users } from './a.dbml'
     expect(users.partials).toHaveLength(1);
   });
 });
+
+describe('[example] imported partial with a composite Ref', () => {
+  const { compiler } = setupCompiler({
+    '/source.dbml': `
+Table relationship {
+  customer_id bigint
+  employee_id bigint
+}
+TablePartial rel {
+  customer_id bigint
+  employee_id bigint
+}
+Ref: rel.(customer_id, employee_id) > relationship.(customer_id, employee_id)
+`,
+    '/consumer.dbml': `
+use { tablepartial rel } from './source.dbml'
+use { table relationship } from './source.dbml'
+Table preferred_relationship { ~rel }
+`,
+    '/partial_only.dbml': `
+use { tablepartial rel } from './source.dbml'
+Table preferred_relationship { ~rel }
+`,
+  });
+
+  test('the partial carries the Ref when the referenced table is in scope', () => {
+    const result = compiler.interpretFile(fp('/consumer.dbml'));
+    expect(result.getErrors()).toHaveLength(0);
+    const db = result.getValue()! as any;
+    expect(db.refs).toHaveLength(0);
+    const rel = db.tablePartials.find((p: any) => p.name === 'rel')!;
+    expect(rel.refs).toHaveLength(1);
+    expect(rel.refs[0].endpoints.map((e: any) => [e.tableName, e.fieldNames])).toEqual([
+      ['rel', ['customer_id', 'employee_id']],
+      ['relationship', ['customer_id', 'employee_id']],
+    ]);
+  });
+
+  test('the partial drops the Ref when the referenced table is out of scope', () => {
+    const result = compiler.interpretFile(fp('/partial_only.dbml'));
+    expect(result.getErrors()).toHaveLength(0);
+    const db = result.getValue()! as any;
+    expect(db.tablePartials.find((p: any) => p.name === 'rel')!.refs).toHaveLength(0);
+  });
+});

@@ -242,6 +242,23 @@ class Table extends Element {
         this.indexes.push(new Index({ ...index, table: this, injectedPartial: tablePartial }));
       });
 
+      // convert refs with the partial as an endpoint (e.g. `Ref: partial.(a, b) > table.(a, b)`) to refs of this table
+      // skip a ref when none of its partial columns was injected into this table
+      tablePartial.refs.forEach((rawRef: any) => {
+        const isPartialEndpoint = (endpoint: any) => endpoint.tableName === tablePartial.name && !endpoint.schemaName;
+        const isInjected = rawRef.endpoints.some((endpoint: any) => isPartialEndpoint(endpoint)
+          && endpoint.fieldNames.some((fieldName: string) => this.fields.some((f) => f.name === fieldName && f.injectedPartial === tablePartial)));
+        if (!isInjected) return;
+
+        (this.schema as any).database.injectedRawRefs.push({
+          ...rawRef,
+          endpoints: rawRef.endpoints.map((endpoint: any) => (isPartialEndpoint(endpoint)
+            ? { ...endpoint, tableName: this.name, schemaName: this.schema?.name }
+            : endpoint)),
+          injectedPartial: tablePartial,
+        });
+      });
+
       tablePartial.checks.forEach((check: any) => {
         this.checks.push(new Check({
           ...check,
