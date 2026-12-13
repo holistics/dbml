@@ -249,7 +249,7 @@ parser.getDbmlSource('/users.dbml'); // undefined
 
 * **Returns:** ```Database``` object
 
-* **Throws:** ```CompilerError``` on syntax or binding errors
+* **Throws:** ```CompilerDiagnostics``` on syntax or binding errors
 
 * **Usage:**
 Parse a file (specified by entrypoint) in a multifile project, including all used files.
