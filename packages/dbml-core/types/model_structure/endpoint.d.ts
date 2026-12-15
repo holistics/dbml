@@ -22,6 +22,7 @@ declare class Endpoint extends Element {
     fields: Field[];
     ref: Ref;
     dbState: DbState;
+    id: number;
     constructor({ tableName, schemaName, fieldNames, relation, token, ref }: {
         tableName: any;
         schemaName: any;

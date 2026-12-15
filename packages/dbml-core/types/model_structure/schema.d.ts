@@ -32,6 +32,7 @@ declare class Schema extends Element {
     tableGroups: TableGroup[];
     database: Database;
     dbState: DbState;
+    id: number;
     constructor({ name, alias, note, tables, refs, enums, tableGroups, token, database }: RawSchema);
     generateId(): void;
     processTables(rawTables: any): void;

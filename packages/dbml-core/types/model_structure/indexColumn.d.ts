@@ -17,6 +17,7 @@ declare class IndexColumn extends Element {
     sortOrder?: 'desc';
     index: Index;
     dbState: DbState;
+    id: number;
     constructor({ type, value, sortOrder, index }: {
         type: any;
         value: any;
