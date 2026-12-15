@@ -1294,12 +1294,10 @@ export default class MssqlASTGen extends TSqlParserVisitor {
 
       if (!level0Type.includes('schema')) return;
 
-      const schemaName = argsObj.level0name !== DEFAULT_SCHEMA ? argsObj.level0name : undefined;
-
       const level1Type = argsObj.level1type.toLowerCase();
       const tableName = level1Type.includes('table') ? argsObj.level1name : null;
 
-      const table = this.data.tables.find((t) => t.name === tableName && t.schemaName === schemaName);
+      const table = this.findTable(argsObj.level0name, tableName);
       if (!table) return;
 
       if (!argsObj.level2type) {

@@ -1,0 +1,13 @@
+Table "dbo"."explicit_dbo" {
+  "id" int [not null, note: 'Column with explicit dbo schema']
+  Note: 'Table with explicit dbo schema'
+}
+
+Table "implicit_dbo" {
+  "id" int [not null]
+  Note: 'Table without schema in CREATE TABLE'
+}
+
+Table "sales"."orders" {
+  "id" int [not null, note: 'Column in a non-dbo schema']
+}
