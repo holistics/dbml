@@ -8,9 +8,10 @@
         {
           "name": "column_1",
           "type": {
-            "type_name": "int IDENTITY",
+            "type_name": "int",
             "schemaName": null
-          }
+          },
+          "increment": true
         },
         {
           "name": "column_2",

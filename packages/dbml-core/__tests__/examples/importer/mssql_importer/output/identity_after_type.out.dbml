@@ -1,0 +1,18 @@
+Table "dbo"."orders" {
+  "id" INT [not null, increment]
+  "total" decimal(18,2) [not null]
+
+  Indexes {
+    id [pk, name: "PK_orders"]
+  }
+}
+
+Table "order_lines" {
+  "line_no" BIGINT [pk, increment]
+  "order_id" int [not null]
+}
+
+Table "tickets" {
+  "ticket_no" smallint [increment]
+  "title" nvarchar(255)
+}

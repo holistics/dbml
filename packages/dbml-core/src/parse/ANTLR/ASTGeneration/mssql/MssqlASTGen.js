@@ -659,8 +659,17 @@ export default class MssqlASTGen extends TSqlParserVisitor {
     const columnName = ctx.id_().accept(this);
 
     let type = '';
+    let isIdentity = false;
     if (ctx.data_type()) {
-      type = ctx.data_type().accept(this);
+      const dataTypeCtx = ctx.data_type();
+      // `INT IDENTITY(1, 1)` is matched by the `id_ IDENTITY` alternative of data_type,
+      // so IDENTITY is not part of the type here but an auto-increment column
+      if (dataTypeCtx.IDENTITY()) {
+        type = dataTypeCtx.id_().accept(this);
+        isIdentity = true;
+      } else {
+        type = dataTypeCtx.accept(this);
+      }
     } else if (ctx.expression()) {
       // { value: "(first_name + ' ' + last_name)", type: 'expression' }
       const expression = ctx.expression().accept(this);
@@ -676,6 +685,10 @@ export default class MssqlASTGen extends TSqlParserVisitor {
         schemaName: null,
       },
     });
+
+    if (isIdentity) {
+      field.increment = true;
+    }
 
     const definition = {
       kind: TABLE_CONSTRAINT_KIND.FIELD,
