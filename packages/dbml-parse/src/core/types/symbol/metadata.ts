@@ -268,6 +268,19 @@ export class RefMetadata extends NodeMetadata {
     if (!leftTableSymbol || !rightTableSymbol) return [];
     return filterDuplicateSymbols([leftTableSymbol, rightTableSymbol]);
   }
+
+  /**
+   * The TablePartial endpoints of a standalone Ref (`Ref: partial.(a, b) > table.(a, b)`), without duplicates.
+   * Such a Ref is applied to every Table injecting the TablePartial, instead of being a Ref of its own
+   */
+  endpointTablePartials (compiler: Compiler): TablePartialSymbol[] {
+    if (!(this.declaration instanceof ElementDeclarationNode)) return [];
+    const endpoints: NodeSymbol[] = [
+      this.leftTable(compiler),
+      this.rightTable(compiler),
+    ].filter((s) => s?.isKind(SymbolKind.TablePartial)) as NodeSymbol[];
+    return filterDuplicateSymbols(endpoints) as TablePartialSymbol[];
+  }
 }
 
 export class DepMetadata extends NodeMetadata {

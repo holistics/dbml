@@ -12,7 +12,7 @@ import {
 } from '@/core/types/nodes';
 import Report from '@/core/types/report';
 import type {
-  Check, Column, Index, InlineRef,
+  Check, Column, Index, InlineRef, Ref,
   SchemaElement, TablePartial,
 } from '@/core/types/schemaJson';
 import type { Filepath } from '@/core/types/filepath';
@@ -26,7 +26,7 @@ import {
 } from '@/core/utils/interpret';
 import { UNHANDLED } from '@/core/types/module';
 import { getProgramSymbol } from '../utils';
-import { PartialRefMetadata } from '@/core/types/symbol/metadata';
+import { PartialRefMetadata, RefMetadata } from '@/core/types/symbol/metadata';
 import { extractCustomInlineMetadata } from '../../utils/interpret';
 
 export class TablePartialInterpreter {
@@ -48,6 +48,7 @@ export class TablePartialInterpreter {
       token: undefined,
       indexes: [],
       checks: [],
+      refs: [],
     };
     this.pkColumns = [];
   }
@@ -65,6 +66,7 @@ export class TablePartialInterpreter {
       ...this.interpretSettingList(this.declarationNode.attributeList),
       ...this.interpretBody(this.declarationNode.body as BlockExpressionNode),
     ];
+    this.interpretRefs();
 
     // Handle cases where there are multiple primary columns
     // all the pk field of the columns are reset to false
@@ -241,6 +243,26 @@ export class TablePartialInterpreter {
       this.pkColumns.push(column as Column);
     }
     return errors;
+  }
+
+  // Standalone Refs with this TablePartial as an endpoint, e.g. `Ref: partial.(a, b) > table.(a, b)`
+  // Their errors are reported by the Program, which interprets every Ref
+  private interpretRefs () {
+    if (!this.symbol) return;
+    const programSymbol = getProgramSymbol(this.compiler, this.filepath);
+    const metas = this.compiler.symbolMetadata(this.symbol)
+      .filter((m): m is RefMetadata => m instanceof RefMetadata)
+      .filter((m) => !programSymbol || m.isVisibleFrom(this.compiler, programSymbol));
+
+    for (const meta of metas) {
+      const partials = meta.endpointTablePartials(this.compiler);
+      if (partials.length !== 1 || partials[0].originalSymbol !== this.symbol.originalSymbol) continue;
+
+      const result = this.compiler.interpretMetadata(meta, this.filepath);
+      if (result.hasValue(UNHANDLED) || result.getErrors().length > 0) continue;
+      const ref = result.getValue();
+      if (ref) this.tablePartial.refs!.push(ref as Ref);
+    }
   }
 
   private interpretIndexes (indexes: ElementDeclarationNode): CompileError[] {

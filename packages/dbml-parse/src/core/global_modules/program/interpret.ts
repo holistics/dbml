@@ -15,7 +15,7 @@ import type {
 import { AliasKind } from '@/core/types/schemaJson';
 import {
   AliasSymbol, DepMetadata, InjectedColumnSymbol, MetadataKind,
-  PartialRefMetadata, ProgramSymbol, RecordsMetadata, SchemaSymbol,
+  PartialRefMetadata, ProgramSymbol, RecordsMetadata, RefMetadata, SchemaSymbol,
   SymbolKind, TablePartialSymbol, TableSymbol, UseSymbol,
 } from '@/core/types/symbol';
 import type { InternedNodeSymbol, NodeMetadata, NodeSymbol } from '@/core/types/symbol';
@@ -296,6 +296,13 @@ export default class ProgramInterpreter {
             }
             seenRefEndpoints.add(key);
           }
+          // A Ref with a TablePartial endpoint belongs to the TablePartial, and is applied to every Table injecting it
+          const endpointPartials = meta instanceof RefMetadata ? meta.endpointTablePartials(this.compiler) : [];
+          if (endpointPartials.length > 1) {
+            this.errors.push(new CompileError(CompileErrorCode.UNSUPPORTED, 'A Ref cannot connect two different TablePartials', meta.declaration));
+            break;
+          }
+          if (endpointPartials.length > 0) break;
           this.db.refs.push(ref);
           break;
         }

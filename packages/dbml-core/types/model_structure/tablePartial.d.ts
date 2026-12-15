@@ -11,6 +11,7 @@ export interface RawTablePartial {
     fields: Field[];
     indexes: Index[];
     checks?: any[];
+    refs?: any[];
     token: Token;
     headerColor: Color;
     dbState: DbState;
@@ -23,11 +24,12 @@ declare class TablePartial extends Element {
     fields: Field[];
     indexes: Index[];
     checks: Check[];
+    refs: any[];
     headerColor: Color;
     dbState: DbState;
     id: number;
 
-    constructor({ name, note, fields, indexes, checks, token, headerColor, dbState }: RawTablePartial);
+    constructor({ name, note, fields, indexes, checks, refs, token, headerColor, dbState }: RawTablePartial);
     generateId(): void;
     export(): {
         name: string;
