@@ -315,3 +315,36 @@ Ref: posts.user_id > users.id
     expect(ref.inactive).toBeUndefined();
   });
 });
+
+describe('@dbml/core - model_exporter json round trip', () => {
+  test('parses exported json back with refs and table groups', () => {
+    const content = `
+Table users {
+  id integer [pk]
+}
+
+Table posts {
+  id integer [pk]
+  user_id integer
+  reviewer_id integer
+}
+
+Table audit.reviewers {
+  id integer [pk]
+}
+
+Ref: posts.user_id > users.id
+Ref: posts.reviewer_id > audit.reviewers.id
+
+TableGroup blog {
+  users
+  posts
+}
+`;
+    const database = (new Parser()).parse(content, 'dbmlv2');
+    const json = ModelExporter.export(database, 'json', false);
+    const databaseFromJson = (new Parser()).parse(json, 'json');
+
+    expect(ModelExporter.export(databaseFromJson, 'dbml', false)).toBe(ModelExporter.export(database, 'dbml', false));
+  });
+});

@@ -201,8 +201,32 @@ class Database extends Element {
   }
 
   private processSchemas (rawSchemas: any[]): void {
-    rawSchemas.forEach((schema) => {
-      this.pushSchema(new Schema({ ...schema, database: this }));
+    // Register every schema before creating its elements, so refs and table groups
+    // can look up tables in their own schema and in schemas listed after it
+    const schemas = rawSchemas.map(({
+      enums = [], tables = [], refs = [], deps = [], tableGroups = [], ...rawSchema
+    }) => {
+      const schema = new Schema({ ...rawSchema, database: this });
+      this.pushSchema(schema);
+      return {
+        schema, enums, tables, refs, deps, tableGroups,
+      };
+    });
+
+    schemas.forEach(({ schema, enums }) => {
+      enums.forEach((_enum) => schema.pushEnum(new Enum({ ..._enum, schema })));
+    });
+    schemas.forEach(({ schema, tables }) => {
+      tables.forEach((table) => schema.pushTable(new Table({ ...table, schema })));
+    });
+    schemas.forEach(({ schema, refs }) => {
+      refs.forEach((ref) => schema.pushRef(new Ref({ ...ref, schema })));
+    });
+    schemas.forEach(({ schema, deps }) => {
+      deps.forEach((dep) => schema.pushDep(new Dep({ ...dep, schema })));
+    });
+    schemas.forEach(({ schema, tableGroups }) => {
+      tableGroups.forEach((tableGroup) => schema.pushTableGroup(new TableGroup({ ...tableGroup, schema })));
     });
   }
 
