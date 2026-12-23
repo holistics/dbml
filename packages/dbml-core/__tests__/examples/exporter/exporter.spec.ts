@@ -1,4 +1,5 @@
 import exporter from "../../../src/export";
+import Parser from "../../../src/parse/Parser";
 import { scanTestNames, getFileExtension } from "../testHelpers";
 import { ExportFormat } from "../../../types/export";
 import { readFileSync } from "fs";
@@ -379,5 +380,33 @@ describe("@dbml/core - exporter string defaults", () => {
   test.each(["postgres", "mysql", "mssql", "oracle"] as const)("%s doubles a quote in an enum value", (format) => {
     const withEnum = "Enum mood {\n  \"it's ok\"\n}\nTable t {\n  m mood\n}";
     expect(exporter.export(withEnum, format)).toContain("'it''s ok'");
+  });
+});
+
+describe("@dbml/core - exporter index notes", () => {
+  const exportIndex = (index: string) => exporter.export(
+    `Table t {\n  a int\n  b int\n\n  indexes {\n    ${index}\n  }\n}`,
+    "dbml",
+  );
+
+  test.each([
+    ["a single setting", "a [note: 'only']", "only"],
+    ["several settings", "b [unique, name: \"u\", note: 'x']", "x"],
+    ["several columns", "(a, b) [note: 'both']", "both"],
+    ["a backslash", "a [note: 'C:\\\\temp']", "C:\\temp"],
+    ["a single quote", "a [note: \"it's\"]", "it's"],
+    ["a newline", "a [note: '''one\ntwo''']", "one\ntwo"],
+  ])("dbml keeps an index note with %s", (_, index, note) => {
+    const res = exportIndex(index);
+    const [exportedIndex] = new Parser().parse(res, "dbmlv2").schemas[0].tables[0].indexes;
+    expect(exportedIndex.note).toBe(note);
+  });
+
+  test("dbml writes the index note after the other settings", () => {
+    expect(exportIndex("b [note: 'x', name: \"u\", unique]")).toContain("    b [unique, name: \"u\", note: 'x']\n");
+  });
+
+  test("dbml adds no note to an index without one", () => {
+    expect(exportIndex("b [unique, name: \"u\"]")).toContain("    b [unique, name: \"u\"]\n");
   });
 });
