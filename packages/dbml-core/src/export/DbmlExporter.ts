@@ -173,6 +173,9 @@ class DbmlExporter {
       if (index.name) {
         indexSettings.push(`name: "${index.name}"`);
       }
+      if (index.note) {
+        indexSettings.push(`note: ${DbmlExporter.escapeNote(index.note)}`);
+      }
 
       if (indexSettings.length > 1) {
         line += ` [${indexSettings.join(', ')}]`;
