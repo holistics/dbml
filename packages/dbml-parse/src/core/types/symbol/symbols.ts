@@ -8,7 +8,7 @@ import type { CanonicalName } from '@/compiler/queries/canonicalName';
 import type { TableChecksMetadata, NodeMetadata, IndexesMetadata } from '@/core/types/symbol/metadata';
 import type { TokenPosition, Index } from '@/core/types/schemaJson';
 import { SettingName } from '@/core/types/keywords';
-import { extractQuotedStringToken } from '@/core/utils/expression';
+import { destructureMemberAccessExpression, extractQuotedStringToken } from '@/core/utils/expression';
 import { isValidPartialInjection } from '@/core/utils/validate';
 import type { Settings } from '@/core/utils/validate';
 import {
@@ -602,7 +602,10 @@ export class ColumnSymbol extends NodeSymbol {
     }
     const baseName = typeName.replace(/\[[^\]]*\]/g, '');
 
-    const referee = compiler.nodeReferee(this.declaration.args[0]).getFiltered(UNHANDLED);
+    // The enum of `schema.enum` is the referee of its last fragment
+    const typeNode = this.declaration.args[0];
+    const refereeNode = destructureMemberAccessExpression(typeNode)?.at(-1) ?? typeNode;
+    const referee = compiler.nodeReferee(refereeNode).getFiltered(UNHANDLED);
     return {
       name: baseName,
       enumSymbol: referee?.originalSymbol instanceof EnumSymbol ? referee.originalSymbol : undefined,
