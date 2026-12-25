@@ -1,7 +1,7 @@
 import { tryExtractDateTime } from '@dbml/parse';
 import { DateTime } from 'luxon';
 import { DEFAULT_SCHEMA_NAME } from '../model_structure/config';
-import { NormalizedModel, NormalizedSchema } from '../../types/model_structure';
+import { NormalizedField, NormalizedModel, NormalizedSchema } from '../../types/model_structure';
 import { ExportFormat } from '../../types/export';
 
 export function hasWhiteSpace (s: string): boolean {
@@ -20,14 +20,14 @@ export function shouldPrintSchema (schema: NormalizedSchema, model: NormalizedMo
 
 // Build the field of the junction table, but without regard for duplicate names
 // The output is a map from the field name of the junction table to its type
-export function buildJunctionFields1 (fieldIds: number[], model: NormalizedModel): Map<string, string> {
+export function buildJunctionFields1 (fieldIds: number[], model: NormalizedModel, getType: (field: NormalizedField) => string): Map<string, string> {
   const fieldsMap = new Map();
-  fieldIds.map((fieldId) => fieldsMap.set(`${model.tables[model.fields[fieldId].tableId].name}_${model.fields[fieldId].name}`, model.fields[fieldId].type.type_name));
+  fieldIds.map((fieldId) => fieldsMap.set(`${model.tables[model.fields[fieldId].tableId].name}_${model.fields[fieldId].name}`, getType(model.fields[fieldId])));
   return fieldsMap;
 }
 
 // Build the field of the junction table, with regard for duplicates
-export function buildJunctionFields2 (fieldIds: number[], model: NormalizedModel, firstTableFieldsMap: Map<string, string>): Map<string, string> {
+export function buildJunctionFields2 (fieldIds: number[], model: NormalizedModel, firstTableFieldsMap: Map<string, string>, getType: (field: NormalizedField) => string): Map<string, string> {
   const fieldsMap = new Map();
   fieldIds.forEach((fieldId) => {
     let fieldName = `${model.tables[model.fields[fieldId].tableId].name}_${model.fields[fieldId].name}`;
@@ -36,7 +36,7 @@ export function buildJunctionFields2 (fieldIds: number[], model: NormalizedModel
       fieldName = `${model.tables[model.fields[fieldId].tableId].name}_${model.fields[fieldId].name}(${count})`;
       count += 1;
     }
-    fieldsMap.set(fieldName, model.fields[fieldId].type.type_name);
+    fieldsMap.set(fieldName, getType(model.fields[fieldId]));
   });
   return fieldsMap;
 }

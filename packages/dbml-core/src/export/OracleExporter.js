@@ -367,8 +367,9 @@ class OracleExporter {
       }
 
       // many to many relationship
-      const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model);
-      const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap);
+      const getType = (field) => field.enumId ? 'nvarchar2(255)' : field.type.type_name;
+      const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model, getType);
+      const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap, getType);
 
       const newTableName = buildUniqueTableName(refEndpointSchema, refEndpointTable.name, foreignEndpointTable.name, usedTableNameMap);
       const tableNameSet = usedTableNameMap.get(refEndpointSchema);
