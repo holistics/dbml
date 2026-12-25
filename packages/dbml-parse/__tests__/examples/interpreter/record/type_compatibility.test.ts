@@ -657,6 +657,73 @@ describe('[example - record] type compatibility validation', () => {
       expect(errors.length).toBe(0);
     });
 
+    test('- should read the value of an enum constant', () => {
+      const source = `
+        Enum status {
+          active
+          "in progress"
+        }
+        Enum auth.role {
+          admin
+          user
+        }
+        Table users {
+          id int [pk]
+          status status
+          role auth.role
+        }
+        records users(id, status, role) {
+          1, status.active, auth.role.admin
+          2, status."in progress", 'user'
+          3, 'active', null
+        }
+      `;
+      const result = interpret(source);
+
+      expect(result.getErrors()).toHaveLength(0);
+      expect(result.getInfos()).toHaveLength(0);
+      expect(result.getValue()!.records[0].values.map((row) => row.map(({ value, type }) => ({ value, type })))).toEqual([
+        [{ value: 1, type: 'integer' }, { value: 'active', type: 'string' }, { value: 'admin', type: 'string' }],
+        [{ value: 2, type: 'integer' }, { value: 'in progress', type: 'string' }, { value: 'user', type: 'string' }],
+        [{ value: 3, type: 'integer' }, { value: 'active', type: 'string' }, { value: null, type: 'string' }],
+      ]);
+    });
+
+    test('- should validate the values of a schema-qualified enum', () => {
+      const source = `
+        Enum auth.role {
+          admin
+        }
+        Table users {
+          id int [pk]
+          role auth.role
+        }
+        records users(id, role) {
+          1, 'owner'
+        }
+      `;
+      const infos = interpret(source).getInfos();
+
+      expect(infos).toHaveLength(1);
+      expect(infos[0].diagnostic).toBe('Invalid enum value for column `role`');
+    });
+
+    test('- should keep a value that is not an enum value', () => {
+      const source = `
+        Enum status {
+          active
+        }
+        Table users {
+          id int [pk]
+          status status
+        }
+        records users(id, status) {
+          1, 5
+        }
+      `;
+      expect(interpret(source).getValue()!.records[0].values[0][1].value).toBe('5');
+    });
+
     test('- should detect invalid enum values', () => {
       const source = `
         Enum status {

@@ -381,3 +381,33 @@ describe("@dbml/core - exporter string defaults", () => {
     expect(exporter.export(withEnum, format)).toContain("'it''s ok'");
   });
 });
+
+describe("@dbml/core - enum values in records", () => {
+  const dbml = `
+Enum status {
+  active
+  "in progress"
+}
+
+Enum auth.role {
+  admin
+}
+
+Table users {
+  id int [pk]
+  status status
+  role auth.role
+}
+
+Records users(id, status, role) {
+  1, status.active, auth.role.admin
+  2, status."in progress", 'admin'
+}
+`;
+
+  test.each(["postgres", "mysql", "mssql", "oracle", "dbml"] as const)("exports enum constants to %s", (format) => {
+    const res = exporter.export(dbml, format);
+    expect(res).toContain("1, 'active', 'admin'");
+    expect(res).toContain("2, 'in progress', 'admin'");
+  });
+});

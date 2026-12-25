@@ -36,7 +36,7 @@ import {
   SymbolKind,
   TableSymbol,
 } from '@/core/types/symbol';
-import { destructureCallExpression, extractQuotedStringToken, extractVariableFromExpression } from '@/core/utils/expression';
+import { destructureCallExpression, extractVariableFromExpression } from '@/core/utils/expression';
 import { getTokenPosition } from '@/core/utils/interpret';
 import {
   getRecordValueType,
@@ -53,9 +53,9 @@ import {
   isNullish,
   tryExtractBoolean,
   tryExtractDateTime,
+  tryExtractEnum,
   tryExtractString,
 } from './utils/data/values';
-import { isExpressionAVariableNode } from '@/core/utils/validate';
 
 export default class RecordsInterpreter {
   private compiler: Compiler;
@@ -289,13 +289,10 @@ function extractValue (
     const enumMembers = enumSymbol
       ? enumSymbol.members(compiler).filter((f) => f.isKind(SymbolKind.EnumField)).map((f) => f.name).filter(Boolean) as string[]
       : [];
-    let enumValue = extractQuotedStringToken(node);
-    if (enumValue === undefined) {
-      enumValue = isExpressionAVariableNode(node) ? node.expression.variable.value : undefined;
-    }
-    if (!(enumMembers as (string | undefined)[]).includes(enumValue)) {
+    const enumValue = tryExtractEnum(node);
+    if (enumValue === null || !enumMembers.includes(enumValue)) {
       return new Report({
-        value: enumValue,
+        value: enumValue ?? fallbackValue,
         type: valueType,
         token,
       }, [], [], [
