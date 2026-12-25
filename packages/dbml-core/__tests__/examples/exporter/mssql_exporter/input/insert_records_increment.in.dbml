@@ -1,0 +1,27 @@
+Table users {
+  id integer [pk, increment]
+  name varchar
+}
+
+Table logs {
+  id integer [pk, increment]
+  message varchar
+}
+
+Table shop.orders {
+  id bigint [pk, increment]
+  total integer
+}
+
+Records users(id, name) {
+  1, 'Alice'
+  2, 'Bob'
+}
+
+Records logs(message) {
+  'started'
+}
+
+Records shop.orders(total, id) {
+  500, 10
+}
