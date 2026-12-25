@@ -2,7 +2,7 @@ import {
   groupBy, isEmpty, partition, reduce,
 } from 'lodash-es';
 import {
-  addDoubleQuoteIfNeeded, escapeString, formatTypedValue, getRelationshipOp, normalizeQualifiedName, parseCardinality,
+  addDoubleQuoteIfNeeded, escapeString, formatTypedValue, getRelationshipOp, isValidIdentifier, normalizeQualifiedName, parseCardinality,
 } from '@dbml/parse';
 import type { CustomMetadata, CustomMetadataValue } from '@dbml/parse';
 import { shouldPrintSchema } from './utils';
@@ -18,12 +18,14 @@ export interface DbmlExporterOptions {
 }
 
 class DbmlExporter {
-  static hasWhiteSpace (str: string): boolean {
-    return /\s/g.test(str);
+  static quote (str: string): string {
+    return `"${escapeString(str, { quote: '"' })}"`;
   }
 
-  static hasSquareBracket (str: string): boolean {
-    return /\[|\]/.test(str);
+  static formatTypeName (typeName: string): string {
+    // `numeric(10,2)` and `public.citext` are valid without quotes too
+    const names = typeName.replace(/\([^\s[\]]*\)$/, '').split('.');
+    return names.every(isValidIdentifier) ? typeName : DbmlExporter.quote(typeName);
   }
 
   static isExpression (str: string): boolean {
@@ -50,7 +52,7 @@ class DbmlExporter {
       return `Enum ${shouldPrintSchema(schema, model)
         ? `"${schema.name}".`
         : ''}"${_enum.name}" {\n${
-        _enum.valueIds.map((valueId) => `  "${model.enumValues[valueId].name}"${model.enumValues[valueId].note
+        _enum.valueIds.map((valueId) => `  ${DbmlExporter.quote(model.enumValues[valueId].name)}${model.enumValues[valueId].note
           ? ` [note: ${DbmlExporter.escapeNote(model.enumValues[valueId].note)}]`
           : ''}`).join('\n')}\n}\n`;
     });
@@ -66,12 +68,10 @@ class DbmlExporter {
 
       let schemaName = '';
       if (field.type.schemaName && field.type.schemaName !== DEFAULT_SCHEMA_NAME) {
-        schemaName = DbmlExporter.hasWhiteSpace(field.type.schemaName) ? `"${field.type.schemaName}".` : `${field.type.schemaName}.`;
+        schemaName = `${addDoubleQuoteIfNeeded(field.type.schemaName)}.`;
       }
 
-      let line = `"${field.name}" ${schemaName}${DbmlExporter.hasWhiteSpace(field.type.type_name) || DbmlExporter.hasSquareBracket(field.type.type_name)
-        ? `"${field.type.type_name}"`
-        : field.type.type_name}`;
+      let line = `"${field.name}" ${schemaName}${DbmlExporter.formatTypeName(field.type.type_name)}`;
 
       const constraints: string[] = [];
       if (field.unique) {
@@ -149,7 +149,7 @@ class DbmlExporter {
         const column = model.indexColumns[columnId];
         const name = column.type === 'expression'
           ? `\`${column.value}\``
-          : column.value;
+          : addDoubleQuoteIfNeeded(column.value);
         return column.sortOrder === 'desc' ? `${name} [desc]` : name;
       });
       // A single `name [desc]` outside parentheses would be read as the index's own settings
@@ -171,7 +171,7 @@ class DbmlExporter {
         indexSettings.push('unique');
       }
       if (index.name) {
-        indexSettings.push(`name: "${index.name}"`);
+        indexSettings.push(`name: ${DbmlExporter.quote(index.name)}`);
       }
 
       if (indexSettings.length > 1) {
@@ -193,7 +193,7 @@ class DbmlExporter {
       const { expression, name } = model.checks[checkId];
       line += `\`${expression}\``;
       if (name) {
-        line += ` [name: '${name}']`;
+        line += ` [name: '${escapeString(name, { quote: "'" })}']`;
       }
       return line;
     });
