@@ -1,0 +1,19 @@
+Table "payments" {
+  "id" integer [pk]
+  "note" text
+  "amount" numeric
+  "paid_at" timestamptz
+  "tags" "text[]"
+  "settled" boolean
+}
+
+Records payments(id, note, amount, paid_at, tags, settled) {
+  1, 'refund', -1.5, '2024-01-15 10:30:00+00', null, true
+  2, 'it\'s -1', -20, null, '{a,b}', false
+  3, null, 7, `DEFAULT`, null, 't'
+  4, `'a' || '-' || upper('b')`, `10 * 2`, `now() - interval '1 day'`, `ARRAY['a', 'b'] || 'c'::text`, `NOT true`
+  5, `'c' || 5`, `-(1 + 2) * 3`, `'2024-01-15 10:30'::timestamp AT TIME ZONE 'UTC'`, null, `5 BETWEEN 1 AND 10`
+  6, null, `1 + 2`, null, null, `'x' IS NULL OR 1 > 2`
+  7, `CASE WHEN true THEN 'yes' ELSE 'no' END`, `CAST('-5' AS numeric)`, `now()::date`, `ARRAY[]::text[]`, `(SELECT count(*) > 0 FROM payments)`
+  8, `ROW(1, -2)::text`, `(ARRAY[10, 20])[2]`, `timestamp with time zone '2024-01-15 10:30:00+00'`, `ARRAY['a, b', 'c']`, false
+}
