@@ -247,6 +247,8 @@ class SqlServerExporter {
   }
 
   static exportRefs (refIds, model, usedTableNames) {
+    const getType = (field) => field.enumId || field.type.type_name === 'varchar' ? 'nvarchar(255)' : field.type.type_name;
+
     const strArr = refIds.map((refId) => {
       let line = '';
       const ref = model.refs[refId];
@@ -268,8 +270,8 @@ class SqlServerExporter {
       const foreignEndpointFieldName = this.buildFieldName(foreignEndpoint.fieldIds, model, 'mssql');
 
       if (refOneIndex === -1) { // many to many relationship
-        const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model);
-        const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap);
+        const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model, getType);
+        const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap, getType);
 
         const newTableName = buildNewTableName(refEndpointTable.name, foreignEndpointTable.name, usedTableNames);
         line += this.buildTableManyToMany(firstTableFieldsMap, secondTableFieldsMap, newTableName, refEndpointSchema, model);

@@ -59,6 +59,17 @@ class MySQLExporter {
     return insertStatements;
   }
 
+  static getFieldType (field, model) {
+    if (field.enumId) {
+      const _enum = model.enums[field.enumId];
+      const enumValues = _enum.valueIds.map((valueId) => {
+        return MySQLASTGen.quoteString(model.enumValues[valueId].name);
+      });
+      return `ENUM (${enumValues.join(', ')})`;
+    }
+    return field.type.type_name !== 'varchar' ? field.type.type_name : 'varchar(255)';
+  }
+
   static getFieldLines (tableId, model) {
     const table = model.tables[tableId];
 
@@ -66,16 +77,7 @@ class MySQLExporter {
       const field = model.fields[fieldId];
       let line = '';
 
-      if (field.enumId) {
-        const _enum = model.enums[field.enumId];
-        line = `\`${field.name}\` ENUM (`;
-        const enumValues = _enum.valueIds.map((valueId) => {
-          return MySQLASTGen.quoteString(model.enumValues[valueId].name);
-        });
-        line += `${enumValues.join(', ')})`;
-      } else {
-        line = `\`${field.name}\` ${field.type.type_name !== 'varchar' ? field.type.type_name : 'varchar(255)'}`;
-      }
+      line = `\`${field.name}\` ${MySQLExporter.getFieldType(field, model)}`;
 
       if (field.unique) {
         line += ' UNIQUE';
@@ -247,6 +249,9 @@ class MySQLExporter {
   }
 
   static exportRefs (refIds, model, usedTableNames) {
+    // SERIAL also makes a column AUTO_INCREMENT, which only the referenced one should be
+    const getType = (field) => field.type.type_name.toLowerCase() === 'serial' ? 'bigint unsigned' : MySQLExporter.getFieldType(field, model);
+
     const strArr = refIds.map((refId) => {
       let line = '';
       const ref = model.refs[refId];
@@ -268,8 +273,8 @@ class MySQLExporter {
       const foreignEndpointFieldName = this.buildFieldName(foreignEndpoint.fieldIds, model, 'mysql');
 
       if (refOneIndex === -1) {
-        const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model);
-        const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap);
+        const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model, getType);
+        const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap, getType);
 
         const newTableName = buildNewTableName(refEndpointTable.name, foreignEndpointTable.name, usedTableNames);
         line += this.buildTableManyToMany(firstTableFieldsMap, secondTableFieldsMap, newTableName, refEndpointSchema, model);

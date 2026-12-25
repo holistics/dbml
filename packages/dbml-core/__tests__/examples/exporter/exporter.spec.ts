@@ -381,3 +381,45 @@ describe("@dbml/core - exporter string defaults", () => {
     expect(exporter.export(withEnum, format)).toContain("'it''s ok'");
   });
 });
+
+describe("@dbml/core - column types of a many-to-many junction table", () => {
+  const dbml = `
+Enum "Size" {
+  S
+  M
+}
+
+Enum shop.color {
+  red
+}
+
+Table sizes {
+  size "Size" [pk]
+}
+
+Table colors {
+  color shop.color [pk]
+}
+
+Table labels {
+  code varchar [pk]
+}
+
+Table items {
+  id serial [pk]
+}
+
+Ref: sizes.size <> colors.color
+Ref: labels.code <> items.id
+`;
+
+  test.each([
+    ["postgres", ['"sizes_size" "Size"', '"colors_color" shop.color', '"labels_code" varchar', '"items_id" INTEGER']],
+    ["mysql", ["`sizes_size` ENUM ('S', 'M')", "`colors_color` ENUM ('red')", "`labels_code` varchar(255)", "`items_id` bigint unsigned"]],
+    ["mssql", ["[sizes_size] nvarchar(255)", "[colors_color] nvarchar(255)", "[labels_code] nvarchar(255)"]],
+    ["oracle", ['"sizes_size" nvarchar2(255)', '"colors_color" nvarchar2(255)', '"labels_code" varchar']],
+  ] as const)("uses the types of the referenced columns in %s", (format, columns) => {
+    const res = exporter.export(dbml, format);
+    columns.forEach((column) => expect(res).toContain(`  ${column},\n`));
+  });
+});
