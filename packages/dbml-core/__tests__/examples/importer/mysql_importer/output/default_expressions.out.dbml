@@ -1,0 +1,8 @@
+Table "t" {
+  "id" int
+  "created_at" datetime [default: `now()`]
+  "expires_on" date [default: `curdate() + interval 1 year`]
+  "code" varchar(9) [default: `CAST(1 AS CHAR)`]
+  "flag" int [default: `CASE WHEN 1 > 0 THEN 1 ELSE 0 END`]
+  "total" int [default: `1 + 2`]
+}
