@@ -1,0 +1,19 @@
+Table orders {
+  id int
+  version int
+
+  indexes {
+    (id, version) [pk]
+  }
+}
+
+Table products {
+  id int
+  region varchar(10)
+
+  indexes {
+    (id, region) [pk]
+  }
+}
+
+Ref: orders.(id, version) <> products.(id, region)
