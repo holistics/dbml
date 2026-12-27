@@ -1260,23 +1260,23 @@ export default class MssqlASTGen extends TSqlParserVisitor {
 
     if (ctx.execute_statement_arg()) {
       // [
-      //   { name: '@name', value: "N'Column_Description'", type: 'expression' },
+      //   { name: '@name', value: 'Column_Description', type: 'string' },
       //   { name: '@value', value: '$-1', type: 'string' },
-      //   { name: '@level0type', value: "N'Schema'", type: 'expression' },
+      //   { name: '@level0type', value: 'Schema', type: 'string' },
       //   { name: '@level0name', value: 'dbo', type: 'string' },
-      //   { name: '@level1type', value: "N'Table'", type: 'expression' },
+      //   { name: '@level1type', value: 'Table', type: 'string' },
       //   { name: '@level1name', value: 'orders', type: 'string' },
-      //   { name: '@level2type', value: "N'Column'", type: 'expression' },
+      //   { name: '@level2type', value: 'Column', type: 'string' },
       //   { name: '@level2name', value: 'status', type: 'string' }
       // ]
       const args = ctx.execute_statement_arg().accept(this);
 
       // {
-      //   name: "N'Table_Description'",
+      //   name: 'Table_Description',
       //   value: 'This is a note in table "orders"',
-      //   level0type: "N'Schema'",
+      //   level0type: 'Schema',
       //   level0name: 'dbo',
-      //   level1type: "N'Table'",
+      //   level1type: 'Table',
       //   level1name: 'orders'
       // }
       const argsObj = args.reduce((acc, arg) => {
@@ -1289,13 +1289,17 @@ export default class MssqlASTGen extends TSqlParserVisitor {
         return;
       }
 
+      // Only constants have a value here, not variables, NULL or DEFAULT
+      if (argsObj.value === undefined) return;
+
       // https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-addextendedproperty-transact-sql?view=sql-server-ver16#----level0type
-      const level0Type = argsObj.level0type.toLowerCase();
+      // The levels are optional: a description of the database has none, and one of a schema has only level 0
+      const level0Type = argsObj.level0type?.toLowerCase();
 
-      if (!level0Type.includes('schema')) return;
+      if (!level0Type?.includes('schema')) return;
 
-      const level1Type = argsObj.level1type.toLowerCase();
-      const tableName = level1Type.includes('table') ? argsObj.level1name : null;
+      const level1Type = argsObj.level1type?.toLowerCase();
+      const tableName = level1Type?.includes('table') ? argsObj.level1name : null;
 
       const table = this.findTable(argsObj.level0name, tableName);
       if (!table) return;
@@ -1393,12 +1397,8 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   //   ;
   visitConstant (ctx) {
     if (ctx.STRING() || ctx.BINARY()) {
-      const raw = ctx.getText();
-      if (raw.startsWith("N'")) {
-        return { value: raw, type: DATA_TYPE.EXPRESSION };
-      }
       return {
-        value: MssqlASTGen.unquoteString(raw),
+        value: MssqlASTGen.unquoteString(ctx.getText().replace(/^N/, '')),
         type: DATA_TYPE.STRING,
       };
     }
