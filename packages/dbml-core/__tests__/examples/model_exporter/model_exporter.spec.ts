@@ -272,6 +272,28 @@ describe('@dbml/core - JsonExporter isNormalized option', () => {
     expect(parsed.records[0].tableName).toBe('users');
     expect(parsed.records[0].columns).toEqual(['id', 'name']);
   });
+
+  test('keeps column and table checks when isNormalized is false', () => {
+    const source = `
+Table users {
+  id integer [pk]
+  age integer [check: \`age >= 0\`]
+
+  checks {
+    \`age < 200\` [name: 'age_max']
+  }
+}
+`.trim();
+    const database = (new Parser()).parse(source, 'dbmlv2');
+    const res = JsonExporter.export(database, { isNormalized: false });
+    const users = JSON.parse(res).schemas[0].tables[0];
+    expect(users.fields[1].checks).toEqual([{ expression: 'age >= 0' }]);
+    expect(users.checks).toEqual([{ name: 'age_max', expression: 'age < 200' }]);
+
+    const reparsed = (new Parser()).parse(res, 'json');
+    expect(DbmlExporter.export(reparsed.normalize(), { includeRecords: false }))
+      .toBe(DbmlExporter.export(database.normalize(), { includeRecords: false }));
+  });
 });
 
 const DBML_WITH_INACTIVE_REF = `

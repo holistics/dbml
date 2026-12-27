@@ -73,6 +73,10 @@ declare class Field extends Element {
         dbdefault: any;
         increment: boolean;
         injectedPartialId?: number;
+        checks: {
+            name: string;
+            expression: string;
+        }[];
     };
     exportParentIds(): {
         tableId: number;

@@ -264,6 +264,7 @@ class Table extends Element {
     return {
       fields: this.fields.map((f) => f.export()),
       indexes: this.indexes.map((i) => (i as any).export()),
+      checks: this.checks.map((c) => c.export()),
     };
   }
 

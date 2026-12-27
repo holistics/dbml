@@ -123,6 +123,7 @@ class Field extends Element {
   export () {
     return {
       ...this.shallowExport(),
+      checks: this.checks.map((check) => check.export()),
     };
   }
 
