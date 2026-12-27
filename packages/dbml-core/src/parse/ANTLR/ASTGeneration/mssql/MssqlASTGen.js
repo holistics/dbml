@@ -1160,6 +1160,17 @@ export default class MssqlASTGen extends TSqlParserVisitor {
       return;
     }
 
+    // Handle WITH CHECK/NOCHECK ADD CONSTRAINT CHECK
+    if (ctx.search_condition()) {
+      const { expression } = ctx.search_condition().accept(this);
+      const checkObj = { expression };
+      if (ctx.constraint) {
+        checkObj.name = ctx.constraint.accept(this);
+      }
+      table.checks.push(checkObj);
+      return;
+    }
+
     const columnDefTableConstraints = ctx.column_def_table_constraints() ? ctx.column_def_table_constraints().accept(this) : [];
     const {
       fieldsData, indexes, tableRefs, columnDefaults, checkConstraints,
