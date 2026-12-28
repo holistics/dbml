@@ -145,7 +145,7 @@ const generateTablesAndFields = async (client: Client, schemas: string[]): Promi
         LEFT JOIN
           pg_attribute pa ON pd.objoid = pa.attrelid AND pd.objsubid = pa.attnum
         WHERE
-          pc.relkind = 'r'
+          pc.relkind IN ('r', 'p')
           AND pn.nspname NOT IN ('pg_catalog', 'information_schema')
       ),
       table_positions AS (
@@ -157,9 +157,9 @@ const generateTablesAndFields = async (client: Client, schemas: string[]): Promi
         JOIN pg_namespace pn
         ON pc.relnamespace = pn.oid
         WHERE
-          -- r is ordinary table
+          -- r is ordinary table, p is partitioned table
           -- see https://www.postgresql.org/docs/14/catalog-pg-class.html#:~:text=%3D%20temporary%20table-,relkind,-char
-          pc.relkind = 'r'
+          pc.relkind IN ('r', 'p')
           AND pn.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
           ${buildSchemaQuery('pn.nspname', schemas)}
       )
@@ -276,6 +276,15 @@ const generateRawRefs = async (client: Client, schemas: string[]): Promise<Ref[]
       AND target_column.attnum = key_column.target_attnum
     WHERE constraint_row.contype = 'f'
       AND source_ns.nspname NOT IN ('pg_catalog', 'information_schema')
+      -- a foreign key to a partitioned table has an internal copy for each partition, skip those
+      AND NOT EXISTS (
+        SELECT 1
+        FROM pg_depend
+        WHERE classid = 'pg_constraint'::regclass
+          AND objid = constraint_row.oid
+          AND refclassid = 'pg_constraint'::regclass
+          AND deptype = 'i'
+      )
       ${buildSchemaQuery('source_ns.nspname', schemas)}
     GROUP BY
       source_ns.nspname,
@@ -363,7 +372,7 @@ const generateIndexesAndConstraints = async (client: Client, schemas: string[]) 
         JOIN pg_am am ON i.relam = am.oid
         LEFT JOIN generate_subscripts(ix.indkey, 1) AS x(n) ON a.attnum = ix.indkey[x.n]
       WHERE
-        t.relkind = 'r'
+        t.relkind IN ('r', 'p')
         AND t.relname NOT LIKE 'pg_%'
         AND t.relname NOT LIKE 'sql_%'
       GROUP BY
