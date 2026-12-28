@@ -1,4 +1,6 @@
 import exporter from "../../../src/export";
+import importer from "../../../src/import";
+import Parser from "../../../src/parse/Parser";
 import { scanTestNames, getFileExtension } from "../testHelpers";
 import { ExportFormat } from "../../../types/export";
 import { readFileSync } from "fs";
@@ -379,5 +381,49 @@ describe("@dbml/core - exporter string defaults", () => {
   test.each(["postgres", "mysql", "mssql", "oracle"] as const)("%s doubles a quote in an enum value", (format) => {
     const withEnum = "Enum mood {\n  \"it's ok\"\n}\nTable t {\n  m mood\n}";
     expect(exporter.export(withEnum, format)).toContain("'it''s ok'");
+  });
+});
+
+describe("@dbml/core - exporter quotes names in DBML", () => {
+  const parse = (dbml: string) => new Parser().parse(dbml, "dbmlv2").schemas;
+
+  test("quotes index columns that need it", () => {
+    const res = importer.import(
+      `CREATE TABLE t (id int, "first name" text, "order-id" int);
+      CREATE INDEX i ON t ("first name");
+      CREATE INDEX j ON t (id, "order-id" DESC);`,
+      "postgres",
+    );
+    expect(res).toContain('    "first name" [name: "i"]\n');
+    expect(res).toContain('    (id, "order-id" [desc]) [name: "j"]\n');
+
+    const [table] = parse(res)[0].tables;
+    expect(table.indexes.map((index) => index.columns.map((column) => column.value))).toEqual([["first name"], ["id", "order-id"]]);
+  });
+
+  test("quotes enum types and their schema when they need it", () => {
+    const res = importer.import(
+      `CREATE TYPE "my-type" AS ENUM ('a');
+      CREATE TABLE t (id int, x "my-type", y numeric(10,2), z text[]);`,
+      "postgres",
+    );
+    expect(res).toContain('  "x" "my-type"\n');
+    expect(res).toContain('  "y" numeric(10,2)\n');
+    expect(res).toContain('  "z" "text[]"\n');
+    expect(parse(res)[0].tables[0].fields[1].type.type_name).toBe("my-type");
+
+    const withSchema = 'Enum "my-app"."my-type" {\n  "a"\n}\n\nTable "my-app"."t" {\n  "x" "my-app"."my-type"\n}\n';
+    expect(exporter.export(withSchema, "dbml")).toBe(withSchema);
+  });
+
+  test("escapes quotes in enum values, index names and check names", () => {
+    const res = importer.import(
+      `CREATE TYPE size AS ENUM ('5"', 'a\\b');
+      CREATE TABLE t (id int, x size, CONSTRAINT "it's" CHECK (id > 0));`,
+      "postgres",
+    );
+    const [schema] = parse(res);
+    expect(schema.enums[0].values.map((value) => value.name)).toEqual(['5"', "a\\b"]);
+    expect(schema.tables[0].checks[0].name).toBe("it's");
   });
 });
