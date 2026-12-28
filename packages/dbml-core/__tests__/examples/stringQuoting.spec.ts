@@ -137,6 +137,11 @@ describe('MssqlASTGen.quoteString / unquoteString', () => {
     expect(MssqlASTGen.unquoteString("'Don''t'")).toBe("Don't");
   });
 
+  test('unquoteString handles N prefix', () => {
+    expect(MssqlASTGen.unquoteString("N'hello'")).toBe('hello');
+    expect(MssqlASTGen.unquoteString("N'Don''t'")).toBe("Don't");
+  });
+
   test('round-trip: unquoteString(quoteString(x)) === x', () => {
     const cases = ['', 'hello', "Don't panic", "a''b"];
     for (const input of cases) {

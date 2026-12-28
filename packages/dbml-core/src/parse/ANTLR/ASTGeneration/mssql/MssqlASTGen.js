@@ -94,7 +94,8 @@ const parseFieldsAndInlineRefsFromFieldsData = (fieldsData, tableName, schemaNam
 
 export default class MssqlASTGen extends TSqlParserVisitor {
   static unquoteString (literal) {
-    return literal.slice(1, -1).replace(/''/g, '\'');
+    const start = literal.indexOf('\'');
+    return literal.slice(start + 1, -1).replace(/''/g, '\'');
   }
 
   static quoteString (value) {
@@ -1398,7 +1399,7 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   visitConstant (ctx) {
     if (ctx.STRING() || ctx.BINARY()) {
       return {
-        value: MssqlASTGen.unquoteString(ctx.getText().replace(/^N/, '')),
+        value: MssqlASTGen.unquoteString(ctx.getText()),
         type: DATA_TYPE.STRING,
       };
     }
