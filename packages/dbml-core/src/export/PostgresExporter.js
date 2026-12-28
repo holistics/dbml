@@ -146,6 +146,12 @@ const POSTGRES_RESERVED_KEYWORDS = [
   'USER',
 ];
 
+const POSTGRES_SERIAL_TYPES = {
+  SMALLSERIAL: 'SMALLINT',
+  SERIAL: 'INTEGER',
+  BIGSERIAL: 'BIGINT',
+};
+
 class PostgresExporter {
   static exportRecords (model) {
     const records = Object.values(model.records || {}).filter((r) => !r.example);
@@ -213,6 +219,28 @@ class PostgresExporter {
     });
   }
 
+  static getFieldType (field, enumSet) {
+    if (!field.type.schemaName || !shouldPrintSchemaName(field.type.schemaName)) { // The result type will only has the type part, no schema part (e.g. `int` or `dollars`)
+      const originalTypeName = field.type.type_name;
+      const upperCaseTypeName = originalTypeName.toUpperCase();
+
+      const shouldDoubleQuote = !POSTGRES_BUILTIN_TYPES.includes(upperCaseTypeName)
+        && (hasWhiteSpaceOrUpperCase(originalTypeName) || POSTGRES_RESERVED_KEYWORDS.includes(upperCaseTypeName));
+
+      return shouldDoubleQuote ? `"${originalTypeName}"` : originalTypeName;
+    }
+
+    if (field.type.originalTypeName) { // A custom Postgres type that is not defined as enum in DBML content
+      return `"${field.type.schemaName}"."${field.type.originalTypeName}"`;
+    }
+
+    const schemaName = hasWhiteSpaceOrUpperCase(field.type.schemaName) ? `"${field.type.schemaName}".` : `${field.type.schemaName}.`;
+    const typeName = hasWhiteSpaceOrUpperCase(field.type.type_name) ? `"${field.type.type_name}"` : field.type.type_name;
+    const typeWithSchema = `${schemaName}${typeName}`;
+    const typeAsEnum = `"${field.type.schemaName}"."${field.type.type_name}"`;
+    return !enumSet.has(typeAsEnum) && !hasWhiteSpace(typeAsEnum) ? typeWithSchema.replaceAll('"', '') : typeWithSchema;
+  }
+
   static getFieldLines (tableId, model, enumSet) {
     const table = model.tables[tableId];
 
@@ -229,24 +257,8 @@ class PostgresExporter {
         else if (incrementIntergers.has(typeRaw)) type = typeRaw;
         else type = 'SERIAL';
         line = `"${field.name}" ${type}`;
-      } else if (!field.type.schemaName || !shouldPrintSchemaName(field.type.schemaName)) { // The result type will only has the type part, no schema part (e.g. `int` or `dollars`)
-        const originalTypeName = field.type.type_name;
-        const upperCaseTypeName = originalTypeName.toUpperCase();
-
-        const shouldDoubleQuote = !POSTGRES_BUILTIN_TYPES.includes(upperCaseTypeName)
-          && (hasWhiteSpaceOrUpperCase(originalTypeName) || POSTGRES_RESERVED_KEYWORDS.includes(upperCaseTypeName));
-
-        const typeName = shouldDoubleQuote ? `"${originalTypeName}"` : originalTypeName;
-        line = `"${field.name}" ${typeName}`;
-      } else if (field.type.originalTypeName) { // A custom Postgres type that is not defined as enum in DBML content
-        line = `"${field.name}" "${field.type.schemaName}"."${field.type.originalTypeName}"`;
       } else {
-        const schemaName = hasWhiteSpaceOrUpperCase(field.type.schemaName) ? `"${field.type.schemaName}".` : `${field.type.schemaName}.`;
-        const typeName = hasWhiteSpaceOrUpperCase(field.type.type_name) ? `"${field.type.type_name}"` : field.type.type_name;
-        let typeWithSchema = `${schemaName}${typeName}`;
-        const typeAsEnum = `"${field.type.schemaName}"."${field.type.type_name}"`;
-        if (!enumSet.has(typeAsEnum) && !hasWhiteSpace(typeAsEnum)) typeWithSchema = typeWithSchema.replaceAll('"', '');
-        line = `"${field.name}" ${typeWithSchema}`;
+        line = `"${field.name}" ${PostgresExporter.getFieldType(field, enumSet)}`;
       }
 
       if (field.unique) {
@@ -413,7 +425,10 @@ class PostgresExporter {
     return line;
   }
 
-  static exportRefs (refIds, model, usedTableNames) {
+  static exportRefs (refIds, model, usedTableNames, enumSet) {
+    // A serial column is referenced by an integer, only the referenced table has the sequence
+    const getType = (field) => POSTGRES_SERIAL_TYPES[field.type.type_name.toUpperCase()] || PostgresExporter.getFieldType(field, enumSet);
+
     const strArr = refIds.map((refId) => {
       let line = '';
       const ref = model.refs[refId];
@@ -435,8 +450,8 @@ class PostgresExporter {
       const foreignEndpointFieldName = this.buildFieldName(foreignEndpoint.fieldIds, model, 'postgres');
 
       if (refOneIndex === -1) { // many to many relationship
-        const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model);
-        const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap);
+        const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model, getType);
+        const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap, getType);
 
         const newTableName = buildNewTableName(refEndpointTable.name, foreignEndpointTable.name, usedTableNames);
         line += this.buildTableManyToMany(firstTableFieldsMap, secondTableFieldsMap, newTableName, refEndpointSchema, model);
@@ -607,7 +622,7 @@ class PostgresExporter {
       }
 
       if (!isEmpty(refIds)) {
-        prevStatements.refs.push(...PostgresExporter.exportRefs(refIds, model, usedTableNames));
+        prevStatements.refs.push(...PostgresExporter.exportRefs(refIds, model, usedTableNames, enumSet));
       }
 
       return prevStatements;
