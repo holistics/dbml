@@ -273,7 +273,7 @@ Table "char_table" {
 
 Table "rack_shelf_bin" {
   "id" int [unique, pk, not null, increment]
-  "bin_volume" decimal(20,4) [default: `bin_len*bin_width*bin_height`]
+  "bin_volume" decimal(20,4) [default: `bin_len * bin_width * bin_height`]
 }
 
 Table "tblSRCHjob_desc" {

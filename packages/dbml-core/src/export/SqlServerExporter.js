@@ -54,7 +54,15 @@ class SqlServerExporter {
 
       const valuesClause = valueRows.join(',\n  ');
 
-      return `INSERT INTO ${tableRef} ${columnList}\nVALUES\n  ${valuesClause};\nGO`;
+      const insertStatement = `INSERT INTO ${tableRef} ${columnList}\nVALUES\n  ${valuesClause};\nGO`;
+
+      // SQL Server rejects explicit values for an IDENTITY column unless IDENTITY_INSERT is ON.
+      // Only one table per session can have it ON, so it is turned OFF right after the INSERT.
+      const fields = (model.tables[record.tableId]?.fieldIds ?? []).map((fieldId) => model.fields[fieldId]);
+      const hasIdentityValues = fields.some((field) => field.increment && columns.includes(field.name));
+      if (!hasIdentityValues) return insertStatement;
+
+      return `SET IDENTITY_INSERT ${tableRef} ON;\nGO\n${insertStatement}\nSET IDENTITY_INSERT ${tableRef} OFF;\nGO`;
     });
 
     return insertStatements;

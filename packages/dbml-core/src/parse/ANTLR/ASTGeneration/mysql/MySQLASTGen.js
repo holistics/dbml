@@ -755,7 +755,10 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
     if (ctx.expression()) {
       return {
-        value: ctx.expression().getText(),
+        value: getOriginalTextWithoutComment(
+          ctx.expression(),
+          isMySqlCommentToken,
+        ),
         type: DATA_TYPE.EXPRESSION,
       };
     }

@@ -117,4 +117,55 @@ describe('@dbml/connector', () => {
       await client.end();
     }
   });
+
+  test('postgres keeps partitioned tables and their foreign keys', async () => {
+    const testDir = path.join(__dirname, 'connectors', 'postgres');
+    const { connection } = JSON.parse(fs.readFileSync(path.join(testDir, 'connection.json'), 'utf-8'));
+    const schema = `dbml_partition_${Math.random().toString(16).slice(2)}`;
+    const client = new Client({ connectionString: connection });
+
+    await client.connect();
+    try {
+      await client.query(`CREATE SCHEMA "${schema}"`);
+      await client.query(`
+        CREATE TABLE "${schema}".tenants (
+          id integer PRIMARY KEY
+        );
+        CREATE TABLE "${schema}".events (
+          id integer,
+          tenant_id integer CONSTRAINT events_tenant_fk REFERENCES "${schema}".tenants (id),
+          created_on date,
+          CONSTRAINT events_pk PRIMARY KEY (id, created_on)
+        ) PARTITION BY RANGE (created_on);
+        CREATE TABLE "${schema}".events_2024 PARTITION OF "${schema}".events
+          FOR VALUES FROM ('2024-01-01') TO ('2025-01-01');
+        CREATE TABLE "${schema}".clicks (
+          id integer PRIMARY KEY,
+          event_id integer,
+          event_date date,
+          CONSTRAINT clicks_event_fk FOREIGN KEY (event_id, event_date)
+            REFERENCES "${schema}".events (id, created_on)
+        );
+        COMMENT ON TABLE "${schema}".events IS 'One partition per year';
+      `);
+
+      const schemaJson = await connector.fetchSchemaJson(`${connection}?schemas=${schema}`, 'postgres');
+      const notes = Object.fromEntries(schemaJson.tables.map(({ name, note }) => [name, note.value]));
+      expect(notes).toEqual({ tenants: '', events: 'One partition per year', events_2024: '', clicks: '' });
+
+      const indexes = schemaJson.indexes[`${schema}.events`].map(({ name, pk }) => ({ name, pk }));
+      expect(indexes).toEqual([{ name: 'events_pk', pk: true }]);
+
+      // PostgreSQL also stores a copy of clicks_event_fk that points to events_2024
+      const refs = schemaJson.refs.map(({ name, endpoints }) => `${name}: ${endpoints[0].tableName} > ${endpoints[1].tableName}`);
+      expect(refs.sort()).toEqual([
+        'clicks_event_fk: clicks > events',
+        'events_tenant_fk: events > tenants',
+        'events_tenant_fk: events_2024 > tenants',
+      ]);
+    } finally {
+      await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await client.end();
+    }
+  });
 });
