@@ -24,6 +24,14 @@ const isMySqlCommentToken = (token) =>
   token.type === MySqlLexer.COMMENT_INPUT
   || token.type === MySqlLexer.LINE_COMMENT;
 
+// Replace backtick-quoted identifiers with unquoted or double-quoted names
+// The MySQL lexer tokenizes backtick identifiers inside expressions as STRING_LITERAL
+const unquoteMySqlIdentifier = (_token, text) => {
+  if (!text.startsWith('`') || !text.endsWith('`')) return text;
+  const name = text.slice(1, -1);
+  return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) ? name : `"${name}"`;
+};
+
 const TABLE_OPTIONS_KIND = {
   NOTE: 'note',
 };
@@ -733,6 +741,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     const expression = getOriginalTextWithoutComment(
       ctx.expression(),
       isMySqlCommentToken,
+      unquoteMySqlIdentifier,
     );
     return {
       kind: COLUMN_CONSTRAINT_KIND.CHECK,
@@ -758,6 +767,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
         value: getOriginalTextWithoutComment(
           ctx.expression(),
           isMySqlCommentToken,
+          unquoteMySqlIdentifier,
         ),
         type: DATA_TYPE.EXPRESSION,
       };
@@ -923,6 +933,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
       value: getOriginalTextWithoutComment(
         ctx.expression(),
         isMySqlCommentToken,
+        unquoteMySqlIdentifier,
       ),
       ...sortOrder,
     };
@@ -1025,6 +1036,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     const expression = getOriginalTextWithoutComment(
       ctx.expression(),
       isMySqlCommentToken,
+      unquoteMySqlIdentifier,
     );
     return {
       kind: TABLE_CONSTRAINT_KIND.CHECK,
@@ -1195,6 +1207,7 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     const expression = getOriginalTextWithoutComment(
       ctx.expression(),
       isMySqlCommentToken,
+      unquoteMySqlIdentifier,
     );
     return {
       kind: ALTER_KIND.ADD_CHECK,

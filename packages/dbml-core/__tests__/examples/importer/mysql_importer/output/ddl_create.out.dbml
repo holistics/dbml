@@ -373,7 +373,7 @@ Table "orders_json_2" {
   "updated_at" timestamp
 
   Indexes {
-    `(cast(json_extract(`additional_info`,_utf8mb4'$.order_codes') as char(17) array))` [name: "idx_order_codes"]
+    `(cast(json_extract(additional_info,_utf8mb4'$.order_codes') as char(17) array))` [name: "idx_order_codes"]
   }
 }
 
@@ -490,7 +490,7 @@ Table "\\test\\_table\\" {
 Table "global_priv" {
   "Host" CHAR(60) [not null, default: '']
   "User" CHAR(80) [not null, default: '']
-  "Privilege" LONGTEXT [not null, check: `json_valid(`Privilege`)`, default: '{}']
+  "Privilege" LONGTEXT [not null, check: `json_valid(Privilege)`, default: '{}']
 
   Indexes {
     (Host, User) [pk]

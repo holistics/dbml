@@ -238,3 +238,4 @@ describe('escapeString options', () => {
     expect(escapeString("a\nb")).toBe("a\\nb");
   });
 });
+
