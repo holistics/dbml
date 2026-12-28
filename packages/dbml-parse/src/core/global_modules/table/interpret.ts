@@ -219,9 +219,12 @@ export class TableInterpreter {
       order,
       token: getTokenPosition(injection),
     };
-    partial.name = extractVariableFromExpression(injection.expression) || '';
-
     const partialSymbol = injection.expression ? this.compiler.nodeReferee(injection.expression).getFiltered(UNHANDLED) : undefined;
+    // The partial can have another name in the interpreted file than in the file declaring the table (e.g. when it is imported under an alias)
+    partial.name = partialSymbol?.interpretedName(this.compiler, this.filepath).name
+      ?? extractVariableFromExpression(injection.expression)
+      ?? '';
+
     const programNode = this.compiler.parseFile(this.filepath).getValue().ast;
     const programSymbol = this.compiler.nodeSymbol(programNode).getFiltered(UNHANDLED) as ProgramSymbol;
 
@@ -231,7 +234,7 @@ export class TableInterpreter {
       const tableUseInThisFile = tableSymbol ? (this.compiler.symbolUses(tableSymbol).getFiltered(UNHANDLED) ?? []).find((u) => u.filepath.equals(this.filepath)) : undefined;
       errors.push(new CompileError(
         CompileErrorCode.UNSUPPORTED,
-        `TablePartial ${partial.name} from '${partialSymbol.filepath}' should be imported. Currently, importing a table that uses a table partial requires that table partial to also be in scope.`,
+        `TablePartial ${partial.name} from '${partialSymbol.originalFilepath.toKey()}' should be imported. Currently, importing a table that uses a table partial requires that table partial to also be in scope.`,
         tableUseInThisFile?.useSpecifierDeclaration ?? injection,
       ));
     }
