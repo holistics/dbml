@@ -1,6 +1,7 @@
-import { flatten, flattenDepth, last } from 'lodash-es';
+import { flatten, last } from 'lodash-es';
 import { ParseTreeListener, ParseTreeWalker } from 'antlr4';
 import PostgreSQLParserVisitor from '../../parsers/postgresql/PostgreSQLParserVisitor';
+import PostgreSQLLexer from '../../parsers/postgresql/PostgreSQLLexer';
 import PostgreSQLParser from '../../parsers/postgresql/PostgreSQLParser';
 import {
   Enum, Field, Index, Table, TableRecord,
@@ -11,13 +12,17 @@ import {
   DATA_TYPE,
   TABLE_CONSTRAINT_KIND,
 } from '../constants';
-import { getOriginalText } from '../helpers';
+import { getOriginalText, getOriginalTextWithoutComment } from '../helpers';
 import { DEFAULT_SCHEMA_NAME } from '../../../../model_structure/config';
 import {
   CARDINALITY_MANY,
   CARDINALITY_MAYBE,
   normalizeQualifiedName,
 } from '@dbml/parse';
+
+const isPostgresCommentToken = (token) =>
+  token.type === PostgreSQLLexer.BlockComment
+  || token.type === PostgreSQLLexer.LineComment;
 
 const COMMAND_KIND = {
   REF: 'ref',
@@ -1203,33 +1208,10 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
     const columns = ctx.insert_column_list()
       ? ctx.insert_column_list().accept(this)
       : [];
-    const rowsValue = ctx.selectstmt().accept(this) || [];
-    // each sub array represents a set of value of a row
-    // [
-    //   [
-    //     { value: '1', type: 'number' },
-    //     undefined,
-    //     {
-    //       value: '{"theme": "dark", "notifications": true}',
-    //       type: 'string',
-    //       type_name: 'JSONB',
-    //       schemaName: null
-    //     },
-    //     undefined,
-    //   ]
-    // ]
+    // One array of { value, type } for each row
+    const values = ctx.selectstmt().accept(this) || [];
 
-    const sanitizeRowValue = (rowValue) => {
-      return rowValue
-        .filter((row) => row)
-        .map(({ value, type }) => ({ value, type }));
-    };
-
-    const sanitizedRowsValue = rowsValue
-      .filter((rowValue) => Array.isArray(rowValue))
-      .map(sanitizeRowValue);
-
-    return { columns, values: sanitizedRowsValue };
+    return { columns, values };
   }
 
   // insert_column_list
@@ -1307,54 +1289,44 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
   //  : VALUES OPEN_PAREN expr_list CLOSE_PAREN (COMMA OPEN_PAREN expr_list CLOSE_PAREN)*
   //  ;
   visitValues_clause (ctx) {
-    return ctx.expr_list().map((expr) => {
-      const rawValues = expr.accept(this);
-
-      // We get the value of the c_expr through:
-      // a_expr->a_expr_qual->a_expr_lessless->a_expr_or->a_expr_and->
-      // a_expr_between->a_expr_in->a_expr_unary_not->a_expr_isnull->a_expr_is_not->
-      // a_expr_compare->a_expr_like->a_expr_qual_op->a_expr_unary_qualop->a_expr_add->
-      // a_expr_mul->a_expr_caret->a_expr_unary_sign->a_expr_at_time_zone->a_expr_collate->
-      // a_expr_typecast
-      const FLATTEN_DEPTH = 21;
-      const rawRowValues = flattenDepth(rawValues, FLATTEN_DEPTH);
-
-      // [
-      //   { value: '1', type: 'number' },
-      //   undefined,
-      //   {
-      //     value: '{"theme": "dark", "notifications": true}',
-      //     type: 'string',
-      //     type_name: 'JSONB',
-      //     schemaName: null
-      //   },
-      //   undefined,
-      // ]
-      return rawRowValues;
-    });
+    return ctx.expr_list().map((row) => row.a_expr().map((value) => value.accept(this)));
   }
 
-  // a_expr_collate
-  //  : a_expr_typecast (COLLATE any_name)?
+  // a_expr
+  //  : a_expr_qual
   //  ;
-  visitA_expr_collate (ctx) {
-    const expressionValueSet = ctx.a_expr_typecast().accept(this);
-
-    // Possible values
-    // 1: [ { value: 'inactive', type: 'string' } ]
-    // 2: [
-    //   { value: '2021-01-05 18:45:00+00', type: 'string' },
-    //   undefined,
-    //   { type_name: 'TIMESTAMPTZ', schemaName: null }
-    // ]
-
-    const [rawValue, _, rawType = {}] = expressionValueSet;
-    const { value, type } = rawValue;
-    return {
-      value,
-      type,
-      ...rawType,
+  // One value of an INSERT. A constant keeps its type, any other value is an expression as it was written.
+  visitA_expr (ctx) {
+    const expression = {
+      value: getOriginalTextWithoutComment(ctx, isPostgresCommentToken),
+      type: DATA_TYPE.EXPRESSION,
     };
+
+    // A constant is found through a_expr->a_expr_qual->a_expr_lessless->...->a_expr_typecast->c_expr->aexprconst.
+    // Each rule on the way is for one operator, and has more than one child only when that operator is used.
+    let node = ctx;
+    let sign = null;
+    while (!(node instanceof PostgreSQLParser.AexprconstContext)) {
+      if (node instanceof PostgreSQLParser.A_expr_unary_signContext) {
+        sign = node.MINUS() ?? node.PLUS();
+        node = node.a_expr_at_time_zone();
+      } else if (
+        node.getChildCount() === 1
+        // The cast of a constant is left out: '{}'::jsonb is the string '{}'
+        || node instanceof PostgreSQLParser.A_expr_collateContext
+        || node instanceof PostgreSQLParser.A_expr_typecastContext
+      ) {
+        node = node.getChild(0);
+      } else {
+        return expression;
+      }
+    }
+    // interval '1 day' has two children
+    if (node.getChildCount() !== 1) return expression;
+
+    const { value, type } = node.accept(this);
+    if (type === DATA_TYPE.EXPRESSION || (sign && type !== DATA_TYPE.NUMBER)) return expression;
+    return { value: sign?.getText() === '-' ? `-${value}` : value, type };
   }
 }
 
