@@ -429,6 +429,17 @@ describe('[example] interpreter', () => {
       expect(db.tableGroups[0].tables[1].name).toBe('users');
       expect(db.tableGroups[0].tables[1].schemaName).toBe('ecommerce');
     });
+
+    test('should report a tablegroup field with a nested schema', () => {
+      const errors = interpret(`
+        Table a.b.users { id int }
+        TableGroup g {
+          a.b.users
+        }
+      `).getErrors();
+
+      expect(errors.map((e) => e.diagnostic)).toEqual(['Nested schema is not supported']);
+    });
   });
 
   describe('tablepartial interpretation', () => {

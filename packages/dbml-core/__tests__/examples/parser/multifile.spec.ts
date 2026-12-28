@@ -211,5 +211,23 @@ describe('@dbml/core', () => {
         expect(table.fields.map((f: any) => f.name)).toEqual(['id', 'name']);
       }
     });
+
+    test('imports a TableGroup listing an aliased table by its schema-qualified name', () => {
+      const parser = new Parser();
+      parser.setDbmlSource(Filepath.from('/main.dbml'), "use * from './sales.dbml'");
+      parser.setDbmlSource(Filepath.from('/sales.dbml'), `
+        Table sales.orders as O {
+          id integer
+        }
+        TableGroup g {
+          sales.orders
+        }
+      `);
+
+      const database = parser.parseDbmlProject(Filepath.from('/main.dbml')) as any;
+      const [table] = allTables(database);
+      const [group] = database.schemas.flatMap((s: any) => s.tableGroups);
+      expect(group.tables).toEqual([table]);
+    });
   });
 });
