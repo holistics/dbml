@@ -258,7 +258,7 @@
             "schemaName": null
           },
           "dbdefault": {
-            "value": "current_date+interval1year",
+            "value": "current_date + interval 1 year",
             "type": "expression"
           },
           "checks": []
