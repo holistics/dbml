@@ -22,7 +22,7 @@ import OracleSqlASTGen from '../parse/ANTLR/ASTGeneration/oraclesql/OracleSQLAST
 
 class OracleExporter {
   static exportRecords (model) {
-    const records = Object.values(model.records || {}).filter((r) => !r.example);
+    const records = Object.values(model.records || {}).filter((r) => !r.example && r.values && r.values.length > 0);
     if (isEmpty(records)) {
       return [];
     }

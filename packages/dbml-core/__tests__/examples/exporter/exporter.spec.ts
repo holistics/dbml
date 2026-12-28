@@ -318,6 +318,7 @@ describe("@dbml/core - records example flag", () => {
   test("excludes example records from SQL output", () => {
     for (const format of ["mysql", "postgres", "mssql", "oracle"] as const) {
       const res = exporter.export(DBML_WITH_EXAMPLE_RECORDS, format);
+      expect(res).toContain("users");
       expect(res).not.toContain("INSERT");
       expect(res).not.toContain("Alice");
     }
@@ -426,4 +427,24 @@ describe("@dbml/core - exporter quotes names in DBML", () => {
     expect(schema.enums[0].values.map((value) => value.name)).toEqual(['5"', "a\\b"]);
     expect(schema.tables[0].checks[0].name).toBe("it's");
   });
+});
+
+describe("@dbml/core - exporter - empty records", () => {
+  const DBML_WITH_EMPTY_RECORDS = `
+Table users {
+  id integer [pk]
+}
+
+Records users(id) {
+}
+`.trim();
+
+  test.each(["postgres", "mysql", "mssql", "oracle"] as const)(
+    "%s exporter skips records with no rows",
+    (format) => {
+      const res = exporter.export(DBML_WITH_EMPTY_RECORDS, format);
+      expect(res).toContain("users");
+      expect(res).not.toContain("INSERT");
+    },
+  );
 });
