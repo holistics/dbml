@@ -1,0 +1,90 @@
+{
+  "errors": [
+    {
+      "code": "UNSUPPORTED",
+      "diagnostic": "A Ref cannot connect two different TablePartials",
+      "filepath": "/main.dbml",
+      "level": "error",
+      "node": {
+        "context": {
+          "id": "node@<element-declaration>@@[L10:C0, L10:C27]",
+          "snippet": "Ref: P1.(a... P2.(a, b)"
+        }
+      }
+    }
+  ],
+  "infos": [
+    {
+      "code": "INVALID_REF_RELATIONSHIP",
+      "diagnostic": "Columns (`P1.a, P1.b`) are all nullable but operator `<>` requires at least one to be NOT NULL",
+      "filepath": "/main.dbml",
+      "level": "info",
+      "node": {
+        "context": {
+          "id": "node@<function-application>@a@[L1:C2, L1:C7]",
+          "snippet": "a int"
+        }
+      }
+    },
+    {
+      "code": "INVALID_REF_RELATIONSHIP",
+      "diagnostic": "Columns (`P1.a, P1.b`) are all nullable but operator `<>` requires at least one to be NOT NULL",
+      "filepath": "/main.dbml",
+      "level": "info",
+      "node": {
+        "context": {
+          "id": "node@<function-application>@b@[L2:C2, L2:C7]",
+          "snippet": "b int"
+        }
+      }
+    },
+    {
+      "code": "INVALID_REF_RELATIONSHIP",
+      "diagnostic": "Columns (`P2.a, P2.b`) are all nullable but operator `<>` requires at least one to be NOT NULL",
+      "filepath": "/main.dbml",
+      "level": "info",
+      "node": {
+        "context": {
+          "id": "node@<function-application>@a@[L6:C2, L6:C7]",
+          "snippet": "a int"
+        }
+      }
+    },
+    {
+      "code": "INVALID_REF_RELATIONSHIP",
+      "diagnostic": "Columns (`P2.a, P2.b`) are all nullable but operator `<>` requires at least one to be NOT NULL",
+      "filepath": "/main.dbml",
+      "level": "info",
+      "node": {
+        "context": {
+          "id": "node@<function-application>@b@[L7:C2, L7:C7]",
+          "snippet": "b int"
+        }
+      }
+    },
+    {
+      "code": "INVALID_REF_RELATIONSHIP",
+      "diagnostic": "Columns (`P1.a, P1.b`) are all nullable but operator `<>` requires at least one to be NOT NULL",
+      "filepath": "/main.dbml",
+      "level": "info",
+      "node": {
+        "context": {
+          "id": "node@<infix-expression>@@[L10:C5, L10:C14]",
+          "snippet": "P1.(a, b)"
+        }
+      }
+    },
+    {
+      "code": "INVALID_REF_RELATIONSHIP",
+      "diagnostic": "Columns (`P2.a, P2.b`) are all nullable but operator `<>` requires at least one to be NOT NULL",
+      "filepath": "/main.dbml",
+      "level": "info",
+      "node": {
+        "context": {
+          "id": "node@<infix-expression>@@[L10:C18, L10:C27]",
+          "snippet": "P2.(a, b)"
+        }
+      }
+    }
+  ]
+}

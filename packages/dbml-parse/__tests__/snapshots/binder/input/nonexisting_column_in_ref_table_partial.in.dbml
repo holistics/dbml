@@ -1,0 +1,13 @@
+Table T {
+  a int
+  b int
+}
+
+TablePartial P {
+  a int
+  b int
+}
+
+Ref: P.(a, un_col1) > T.(a, b)
+Ref: P.un_col2 > T.a
+Ref: T.(a, b) < P.(un_col3, b)

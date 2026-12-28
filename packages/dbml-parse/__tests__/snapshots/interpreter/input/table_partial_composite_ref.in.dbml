@@ -1,0 +1,35 @@
+Table relationship {
+  customer_id bigint
+  employee_id bigint
+
+  indexes {
+    (customer_id, employee_id) [pk]
+  }
+}
+
+TablePartial rel {
+  customer_id bigint [not null]
+  employee_id bigint [not null]
+}
+
+Ref fk_rel: rel.(customer_id, employee_id) > relationship.(customer_id, employee_id) [delete: cascade]
+
+TablePartial self_rel {
+  id int [not null]
+  ref_a int [not null]
+  parent_a int [not null]
+  parent_b int [not null]
+}
+
+Ref: self_rel.(parent_a, parent_b) <> self_rel.(id, ref_a)
+
+Table preferred_relationship {
+  ~rel
+  category text
+}
+
+Table archived_relationship {
+  id int [pk]
+  ~rel
+  ~self_rel
+}

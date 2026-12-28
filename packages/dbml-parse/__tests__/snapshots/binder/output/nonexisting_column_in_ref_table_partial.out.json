@@ -1,0 +1,577 @@
+{
+  "errors": [
+    {
+      "code": "BINDING_ERROR",
+      "diagnostic": "Column 'un_col1' does not exist in TablePartial 'P'",
+      "filepath": "/main.dbml",
+      "level": "error",
+      "node": {
+        "context": {
+          "id": "node@<primary-expression>@un_col1@[L10:C11, L10:C18]",
+          "snippet": "un_col1"
+        }
+      }
+    },
+    {
+      "code": "BINDING_ERROR",
+      "diagnostic": "Column 'un_col2' does not exist in TablePartial 'P'",
+      "filepath": "/main.dbml",
+      "level": "error",
+      "node": {
+        "context": {
+          "id": "node@<primary-expression>@un_col2@[L11:C7, L11:C14]",
+          "snippet": "un_col2"
+        }
+      }
+    },
+    {
+      "code": "BINDING_ERROR",
+      "diagnostic": "Column 'un_col3' does not exist in TablePartial 'P'",
+      "filepath": "/main.dbml",
+      "level": "error",
+      "node": {
+        "context": {
+          "id": "node@<primary-expression>@un_col3@[L12:C19, L12:C26]",
+          "snippet": "un_col3"
+        }
+      }
+    }
+  ],
+  "nodeReferees": [
+    {
+      "context": {
+        "id": "node@<primary-expression>@P@[L10:C5, L10:C6]",
+        "snippet": "P"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@P@[L10:C5, L10:C6]",
+            "snippet": "P"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@P@[L10:C5, L10:C6]",
+                "snippet": "P"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "P"
+            }
+          },
+          "fullEnd": 71,
+          "fullStart": 70
+        }
+      },
+      "fullEnd": 71,
+      "fullStart": 70,
+      "referee": {
+        "context": {
+          "id": "symbol@TablePartial@P@[L5:C0, L8:C1]",
+          "snippet": "TableParti...\n  b int\n}"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@a@[L10:C8, L10:C9]",
+        "snippet": "a"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@a@[L10:C8, L10:C9]",
+            "snippet": "a"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@a@[L10:C8, L10:C9]",
+                "snippet": "a"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "a"
+            }
+          },
+          "fullEnd": 74,
+          "fullStart": 73
+        }
+      },
+      "fullEnd": 74,
+      "fullStart": 73,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@a@[L6:C2, L6:C7]",
+          "snippet": "a int"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@T@[L10:C22, L10:C23]",
+        "snippet": "T"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@T@[L10:C22, L10:C23]",
+            "snippet": "T"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@T@[L10:C22, L10:C23]",
+                "snippet": "T"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "T"
+            }
+          },
+          "fullEnd": 88,
+          "fullStart": 87
+        }
+      },
+      "fullEnd": 88,
+      "fullStart": 87,
+      "referee": {
+        "context": {
+          "id": "symbol@Table@T@[L0:C0, L3:C1]",
+          "snippet": "Table T {\n...\n  b int\n}"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@a@[L10:C25, L10:C26]",
+        "snippet": "a"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@a@[L10:C25, L10:C26]",
+            "snippet": "a"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@a@[L10:C25, L10:C26]",
+                "snippet": "a"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "a"
+            }
+          },
+          "fullEnd": 91,
+          "fullStart": 90
+        }
+      },
+      "fullEnd": 91,
+      "fullStart": 90,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@a@[L1:C2, L1:C7]",
+          "snippet": "a int"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@b@[L10:C28, L10:C29]",
+        "snippet": "b"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@b@[L10:C28, L10:C29]",
+            "snippet": "b"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@b@[L10:C28, L10:C29]",
+                "snippet": "b"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "b"
+            }
+          },
+          "fullEnd": 94,
+          "fullStart": 93
+        }
+      },
+      "fullEnd": 94,
+      "fullStart": 93,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@b@[L2:C2, L2:C7]",
+          "snippet": "b int"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@P@[L11:C5, L11:C6]",
+        "snippet": "P"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@P@[L11:C5, L11:C6]",
+            "snippet": "P"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@P@[L11:C5, L11:C6]",
+                "snippet": "P"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "P"
+            }
+          },
+          "fullEnd": 102,
+          "fullStart": 101
+        }
+      },
+      "fullEnd": 102,
+      "fullStart": 101,
+      "referee": {
+        "context": {
+          "id": "symbol@TablePartial@P@[L5:C0, L8:C1]",
+          "snippet": "TableParti...\n  b int\n}"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@T@[L11:C17, L11:C18]",
+        "snippet": "T"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@T@[L11:C17, L11:C18]",
+            "snippet": "T"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@T@[L11:C17, L11:C18]",
+                "snippet": "T"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "T"
+            }
+          },
+          "fullEnd": 114,
+          "fullStart": 113
+        }
+      },
+      "fullEnd": 114,
+      "fullStart": 113,
+      "referee": {
+        "context": {
+          "id": "symbol@Table@T@[L0:C0, L3:C1]",
+          "snippet": "Table T {\n...\n  b int\n}"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@a@[L11:C19, L11:C20]",
+        "snippet": "a"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@a@[L11:C19, L11:C20]",
+            "snippet": "a"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@a@[L11:C19, L11:C20]",
+                "snippet": "a"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "\n",
+              "value": "a"
+            }
+          },
+          "fullEnd": 117,
+          "fullStart": 115
+        }
+      },
+      "fullEnd": 117,
+      "fullStart": 115,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@a@[L1:C2, L1:C7]",
+          "snippet": "a int"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@T@[L12:C5, L12:C6]",
+        "snippet": "T"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@T@[L12:C5, L12:C6]",
+            "snippet": "T"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@T@[L12:C5, L12:C6]",
+                "snippet": "T"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "T"
+            }
+          },
+          "fullEnd": 123,
+          "fullStart": 122
+        }
+      },
+      "fullEnd": 123,
+      "fullStart": 122,
+      "referee": {
+        "context": {
+          "id": "symbol@Table@T@[L0:C0, L3:C1]",
+          "snippet": "Table T {\n...\n  b int\n}"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@a@[L12:C8, L12:C9]",
+        "snippet": "a"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@a@[L12:C8, L12:C9]",
+            "snippet": "a"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@a@[L12:C8, L12:C9]",
+                "snippet": "a"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "a"
+            }
+          },
+          "fullEnd": 126,
+          "fullStart": 125
+        }
+      },
+      "fullEnd": 126,
+      "fullStart": 125,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@a@[L1:C2, L1:C7]",
+          "snippet": "a int"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@b@[L12:C11, L12:C12]",
+        "snippet": "b"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@b@[L12:C11, L12:C12]",
+            "snippet": "b"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@b@[L12:C11, L12:C12]",
+                "snippet": "b"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "b"
+            }
+          },
+          "fullEnd": 129,
+          "fullStart": 128
+        }
+      },
+      "fullEnd": 129,
+      "fullStart": 128,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@b@[L2:C2, L2:C7]",
+          "snippet": "b int"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@P@[L12:C16, L12:C17]",
+        "snippet": "P"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@P@[L12:C16, L12:C17]",
+            "snippet": "P"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@P@[L12:C16, L12:C17]",
+                "snippet": "P"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "P"
+            }
+          },
+          "fullEnd": 134,
+          "fullStart": 133
+        }
+      },
+      "fullEnd": 134,
+      "fullStart": 133,
+      "referee": {
+        "context": {
+          "id": "symbol@TablePartial@P@[L5:C0, L8:C1]",
+          "snippet": "TableParti...\n  b int\n}"
+        }
+      }
+    },
+    {
+      "context": {
+        "id": "node@<primary-expression>@b@[L12:C28, L12:C29]",
+        "snippet": "b"
+      },
+      "children": {
+        "expression": {
+          "context": {
+            "id": "node@<variable>@b@[L12:C28, L12:C29]",
+            "snippet": "b"
+          },
+          "children": {
+            "variable": {
+              "context": {
+                "id": "token@<identifier>@b@[L12:C28, L12:C29]",
+                "snippet": "b"
+              },
+              "leadingTrivia": "",
+              "trailingTrivia": "",
+              "value": "b"
+            }
+          },
+          "fullEnd": 146,
+          "fullStart": 145
+        }
+      },
+      "fullEnd": 146,
+      "fullStart": 145,
+      "referee": {
+        "context": {
+          "id": "symbol@Column@b@[L7:C2, L7:C7]",
+          "snippet": "b int"
+        }
+      }
+    }
+  ],
+  "program": {
+    "publicSchema": [
+      {
+        "context": {
+          "id": "symbol@Table@T@[L0:C0, L3:C1]",
+          "snippet": "Table T {\n...\n  b int\n}"
+        },
+        "declaration": {
+          "id": "node@<element-declaration>@T@[L0:C0, L3:C1]",
+          "snippet": "Table T {\n...\n  b int\n}"
+        },
+        "members": [
+          {
+            "context": {
+              "id": "symbol@Column@a@[L1:C2, L1:C7]",
+              "snippet": "a int"
+            }
+          },
+          {
+            "context": {
+              "id": "symbol@Column@b@[L2:C2, L2:C7]",
+              "snippet": "b int"
+            }
+          }
+        ],
+        "references": [
+          {
+            "id": "node@<primary-expression>@T@[L10:C22, L10:C23]",
+            "snippet": "T"
+          },
+          {
+            "id": "node@<primary-expression>@T@[L11:C17, L11:C18]",
+            "snippet": "T"
+          },
+          {
+            "id": "node@<primary-expression>@T@[L12:C5, L12:C6]",
+            "snippet": "T"
+          }
+        ]
+      },
+      {
+        "context": {
+          "id": "symbol@TablePartial@P@[L5:C0, L8:C1]",
+          "snippet": "TableParti...\n  b int\n}"
+        },
+        "declaration": {
+          "id": "node@<element-declaration>@P@[L5:C0, L8:C1]",
+          "snippet": "TableParti...\n  b int\n}"
+        },
+        "members": [
+          {
+            "context": {
+              "id": "symbol@Column@a@[L6:C2, L6:C7]",
+              "snippet": "a int"
+            }
+          },
+          {
+            "context": {
+              "id": "symbol@Column@b@[L7:C2, L7:C7]",
+              "snippet": "b int"
+            }
+          }
+        ],
+        "references": [
+          {
+            "id": "node@<primary-expression>@P@[L10:C5, L10:C6]",
+            "snippet": "P"
+          },
+          {
+            "id": "node@<primary-expression>@P@[L11:C5, L11:C6]",
+            "snippet": "P"
+          },
+          {
+            "id": "node@<primary-expression>@P@[L12:C16, L12:C17]",
+            "snippet": "P"
+          }
+        ]
+      }
+    ]
+  }
+}
