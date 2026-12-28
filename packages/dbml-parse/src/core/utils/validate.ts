@@ -263,7 +263,8 @@ export function isValidColumnType (type: SyntaxNode): boolean {
 export type Settings = Record<SettingName | string, AttributeNode[]>;
 
 export function aggregateSettingList (settingList?: ListExpressionNode): Report<Settings> {
-  const map: Settings = {};
+  // Names come from the source, so the map must not inherit keys such as `constructor` or `__proto__`
+  const map: Settings = Object.create(null);
   const errors: CompileError[] = [];
 
   if (!settingList) {

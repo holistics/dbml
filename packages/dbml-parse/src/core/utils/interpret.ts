@@ -21,7 +21,7 @@ import {
 import { extractNumber, getNumberTextFromExpression } from './numbers';
 import { NONE_COLOR } from '@/constants';
 import { SettingName } from '../types';
-import type { MetadataFieldRegistry, MetadataTarget } from '@/core/global_modules/metadata/utils';
+import type { MetadataField, MetadataFieldRegistry, MetadataTarget } from '@/core/global_modules/metadata/utils';
 
 export function getTokenPosition (node: SyntaxNode): TokenPosition {
   return {
@@ -208,16 +208,25 @@ export function processColumnType (
   */
 export function extractCustomInlineMetadata (settingMap: Settings, builtinSettings: readonly SettingName[]): CustomMetadata {
   const builtins = new Set(builtinSettings.map((n) => n.toLowerCase()));
-  const values: CustomMetadata = {};
+  const values: [string, CustomMetadataValue][] = [];
 
   for (const [name, attrs] of Object.entries(settingMap)) {
     if (builtins.has(name.toLowerCase())) continue;
     const attr = attrs[0];
     const value = extractMetadataValue(attr.value);
-    if (value !== undefined) values[name] = { ...value, token: getTokenPosition(attr) };
+    if (value !== undefined) values.push([name, { ...value, token: getTokenPosition(attr) }]);
   }
 
-  return values;
+  return Object.fromEntries(values);
+}
+
+// The builtin field a metadata key stands for, if any.
+// Keys come from the source, so inherited ones such as `constructor` must not match
+export function getMetadataField<T extends MetadataTarget> (
+  registry: MetadataFieldRegistry<T, any>,
+  name: string,
+): MetadataField<T, any> | undefined {
+  return Object.hasOwn(registry, name) ? registry[name] : undefined;
 }
 
 /**
@@ -232,11 +241,11 @@ export function assignInlineMetadata<T extends MetadataTarget> (
   settingMap: Settings,
   registry: MetadataFieldRegistry<T, any>,
 ): void {
-  const metadata: CustomMetadata = {};
+  const metadata: [string, CustomMetadataValue][] = [];
 
   for (const [name, attrs] of Object.entries(settingMap)) {
     const attr = attrs[0];
-    const field = registry[name];
+    const field = getMetadataField(registry, name);
     if (field) {
       const value = field.parse(attr.value);
       if (value !== undefined) field.assign(element, value, getTokenPosition(attr));
@@ -244,10 +253,10 @@ export function assignInlineMetadata<T extends MetadataTarget> (
     }
 
     const value = extractMetadataValue(attr.value);
-    if (value !== undefined) metadata[name] = { ...value, token: getTokenPosition(attr) };
+    if (value !== undefined) metadata.push([name, { ...value, token: getTokenPosition(attr) }]);
   }
 
-  element.metadata = metadata;
+  element.metadata = Object.fromEntries(metadata);
 }
 
 // Best-effort scalar extraction for a free-form metadata value node.

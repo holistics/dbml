@@ -15,7 +15,7 @@ import type {
 } from '@/core/types/schemaJson';
 import { DepMetadata, type Filepath } from '@/core/types';
 import type Compiler from '@/compiler';
-import { extractLegacyMetadataValue, getTokenPosition } from '@/core/utils/interpret';
+import { extractLegacyMetadataValue, getMetadataField, getTokenPosition } from '@/core/utils/interpret';
 import Report from '@/core/types/report';
 import { attachCustomMetadata } from '../metadata/utils';
 import { DEP_METADATA_FIELDS } from '../metadata/registries';
@@ -110,7 +110,7 @@ export class DepInterpreter {
   private interpretSettings (): CompileError[] {
     if (!(this.declarationNode instanceof ElementDeclarationNode)) return [];
 
-    const metadata: CustomMetadata = {};
+    const metadata: CustomMetadata = Object.create(null);
 
     // Header `[...]`, then the `[...]` of each edge
     const body = this.declarationNode.body;
@@ -145,16 +145,16 @@ export class DepInterpreter {
       }
     }
 
-    this.dep.metadata = metadata;
+    this.dep.metadata = { ...metadata };
     return [];
   }
 
   // Builtin fields (color, note) are assigned onto the dep, every other key is custom metadata. Invalid values are skipped (reported at validate phase)
   private consumeSetting (name: string, valueNode: SyntaxNode | undefined, token: TokenPosition, metadata: CustomMetadata): void {
-    const field = DEP_METADATA_FIELDS[name.toLowerCase() as keyof typeof DEP_METADATA_FIELDS];
+    const field = getMetadataField(DEP_METADATA_FIELDS, name.toLowerCase());
     if (field) {
       const value = field.parse(valueNode);
-      if (value !== undefined) field.assign(this.dep, value as never, token);
+      if (value !== undefined) field.assign(this.dep, value, token);
       return;
     }
 

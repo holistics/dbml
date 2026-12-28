@@ -9,7 +9,7 @@ import {
 } from '@/core/types/nodes';
 import Report from '@/core/types/report';
 import type { CustomMetadata } from '@/core/types/schemaJson';
-import { extractMetadataValue, getTokenPosition } from '@/core/utils/interpret';
+import { extractMetadataValue, getMetadataField, getTokenPosition } from '@/core/utils/interpret';
 import { getMetadataTargetKind } from '@/core/types/symbol';
 import { METADATA_FIELDS_BY_KIND } from './registries';
 
@@ -23,7 +23,7 @@ export default class MetadataInterpreter {
     this.compiler = compiler;
     this.declarationNode = metadata.declaration;
     this.filepath = filepath;
-    this.values = {};
+    this.values = Object.create(null);
   }
 
   // Interpret a single metadata block body into its parsed key/value entries, builtin fields included
@@ -52,7 +52,7 @@ export default class MetadataInterpreter {
       if (!valueNode) continue;
 
       // An invalid value is dropped so it never overrides a valid one when blocks are merged
-      const field = registry[key.toLowerCase()];
+      const field = getMetadataField(registry, key.toLowerCase());
       const token = getTokenPosition(stmt);
       if (field) {
         const value = field.parse(valueNode);
