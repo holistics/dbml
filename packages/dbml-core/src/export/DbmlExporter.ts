@@ -50,8 +50,8 @@ class DbmlExporter {
       const schema = model.schemas[_enum.schemaId];
 
       return `Enum ${shouldPrintSchema(schema, model)
-        ? `"${schema.name}".`
-        : ''}"${_enum.name}" {\n${
+        ? `${DbmlExporter.quote(schema.name)}.`
+        : ''}${DbmlExporter.quote(_enum.name)} {\n${
         _enum.valueIds.map((valueId) => `  ${DbmlExporter.quote(model.enumValues[valueId].name)}${model.enumValues[valueId].note
           ? ` [note: ${DbmlExporter.escapeNote(model.enumValues[valueId].note)}]`
           : ''}`).join('\n')}\n}\n`;
@@ -71,7 +71,7 @@ class DbmlExporter {
         schemaName = `${addDoubleQuoteIfNeeded(field.type.schemaName)}.`;
       }
 
-      let line = `"${field.name}" ${schemaName}${DbmlExporter.formatTypeName(field.type.type_name)}`;
+      let line = `${DbmlExporter.quote(field.name)} ${schemaName}${DbmlExporter.formatTypeName(field.type.type_name)}`;
 
       const constraints: string[] = [];
       if (field.unique) {
@@ -243,8 +243,8 @@ class DbmlExporter {
       const schema = model.schemas[table.schemaId];
       const tableSettingStr = DbmlExporter.getTableSettings(table);
       // Include schema name if needed
-      let tableName = `"${table.name}"`;
-      if (shouldPrintSchema(schema, model)) tableName = `"${schema.name}"."${table.name}"`;
+      let tableName = DbmlExporter.quote(table.name);
+      if (shouldPrintSchema(schema, model)) tableName = `${DbmlExporter.quote(schema.name)}.${DbmlExporter.quote(table.name)}`;
 
       // Include alias if present
       const aliasStr = table.alias ? ` as ${addDoubleQuoteIfNeeded(table.alias)}` : '';
@@ -272,7 +272,7 @@ class DbmlExporter {
   }
 
   static buildFieldName (fieldIds: number[], model: NormalizedModel): string {
-    const fieldNames = fieldIds.map((fieldId) => `"${model.fields[fieldId].name}"`).join(', ');
+    const fieldNames = fieldIds.map((fieldId) => DbmlExporter.quote(model.fields[fieldId].name)).join(', ');
     return fieldIds.length === 1 ? fieldNames : `(${fieldNames})`;
   }
 
@@ -299,13 +299,13 @@ class DbmlExporter {
 
       if (ref.name) {
         line += ` ${shouldPrintSchema(model.schemas[ref.schemaId], model)
-          ? `"${model.schemas[ref.schemaId].name}".`
-          : ''}"${ref.name}"`;
+          ? `${DbmlExporter.quote(model.schemas[ref.schemaId].name)}.`
+          : ''}${DbmlExporter.quote(ref.name)}`;
       }
       line += ':';
       line += `${shouldPrintSchema(leftSchema, model)
-        ? `"${leftSchema.name}".`
-        : ''}"${leftTable.name}".${leftFieldName} `;
+        ? `${DbmlExporter.quote(leftSchema.name)}.`
+        : ''}${DbmlExporter.quote(leftTable.name)}.${leftFieldName} `;
 
       const rightField = model.fields[rightEndpoint.fieldIds[0]];
       const rightTable = model.tables[rightField.tableId];
@@ -314,8 +314,8 @@ class DbmlExporter {
 
       line += `${op} `;
       line += `${shouldPrintSchema(rightSchema, model)
-        ? `"${rightSchema.name}".`
-        : ''}"${rightTable.name}".${rightFieldName}`;
+        ? `${DbmlExporter.quote(rightSchema.name)}.`
+        : ''}${DbmlExporter.quote(rightTable.name)}.${rightFieldName}`;
 
       const refActions: string[] = [];
       if (ref.onUpdate) {
@@ -357,12 +357,12 @@ class DbmlExporter {
   }
 
   static formatDepEndpoint (ep: { schemaName: string | null; tableName: string; fieldNames: string[] }): string {
-    const schemaPart = ep.schemaName ? `"${ep.schemaName}".` : '';
-    const tablePart = `"${ep.tableName}"`;
+    const schemaPart = ep.schemaName ? `${DbmlExporter.quote(ep.schemaName)}.` : '';
+    const tablePart = DbmlExporter.quote(ep.tableName);
     if (!ep.fieldNames || ep.fieldNames.length === 0) return `${schemaPart}${tablePart}`;
     const fieldsPart = ep.fieldNames.length === 1
-      ? `"${ep.fieldNames[0]}"`
-      : `(${ep.fieldNames.map((f) => `"${f}"`).join(', ')})`;
+      ? DbmlExporter.quote(ep.fieldNames[0])
+      : `(${ep.fieldNames.map((f) => DbmlExporter.quote(f)).join(', ')})`;
     return `${schemaPart}${tablePart}.${fieldsPart}`;
   }
 
@@ -373,8 +373,8 @@ class DbmlExporter {
 
       const depName = dep.name
         ? ` ${shouldPrintSchema(model.schemas[dep.schemaId], model)
-          ? `"${model.schemas[dep.schemaId].name}".`
-          : ''}"${dep.name}"`
+          ? `${DbmlExporter.quote(model.schemas[dep.schemaId].name)}.`
+          : ''}${DbmlExporter.quote(dep.name)}`
         : '';
 
       const hasNote = !!dep.note;
@@ -418,13 +418,13 @@ class DbmlExporter {
       const groupSettingStr = DbmlExporter.getTableGroupSettings(group);
 
       const groupNote = group.note ? `  Note: ${DbmlExporter.escapeNote(group.note)}\n` : '';
-      const groupName = `"${group.name}"`;
+      const groupName = DbmlExporter.quote(group.name);
 
       const tableNames = group.tableIds
         .reduce((result, tableId) => {
           const table = model.tables[tableId];
           const tableSchema = model.schemas[table.schemaId];
-          const tableName = `  ${shouldPrintSchema(tableSchema, model) ? `"${tableSchema.name}".` : ''}"${table.name}"`;
+          const tableName = `  ${shouldPrintSchema(tableSchema, model) ? `${DbmlExporter.quote(tableSchema.name)}.` : ''}${DbmlExporter.quote(table.name)}`;
           return `${result}${tableName}\n`;
         }, '');
 
@@ -446,7 +446,7 @@ class DbmlExporter {
     return reduce(model.notes, (result, note) => {
       const escapedContent = `  ${DbmlExporter.escapeNote(note.content)}`;
       const settingStr = DbmlExporter.getStickyNoteSettings(note);
-      const stickyNote = `Note ${note.name}${settingStr} {\n${escapedContent}\n}\n`;
+      const stickyNote = `Note ${addDoubleQuoteIfNeeded(note.name)}${settingStr} {\n${escapedContent}\n}\n`;
 
       // Add a blank line between note elements
       return result ? `${result}\n${stickyNote}` : stickyNote;
@@ -517,26 +517,26 @@ class DbmlExporter {
       tableIds.forEach((tableId) => {
         const table = model.tables[tableId];
         const schema = model.schemas[table.schemaId];
-        const schemaPrefix = shouldPrintSchema(schema, model) ? `"${schema.name}".` : '';
+        const schemaPrefix = shouldPrintSchema(schema, model) ? `${DbmlExporter.quote(schema.name)}.` : '';
 
-        if (!isEmpty(table.metadata)) blocks.push(buildMetadataBlock(`Table ${schemaPrefix}"${table.name}"`, table.metadata));
+        if (!isEmpty(table.metadata)) blocks.push(buildMetadataBlock(`Table ${schemaPrefix}${DbmlExporter.quote(table.name)}`, table.metadata));
 
         table.fieldIds
           .map((fieldId) => model.fields[fieldId])
           .filter((field) => !isEmpty(field.metadata))
-          .forEach((field) => blocks.push(buildMetadataBlock(`Column ${schemaPrefix}"${table.name}"."${field.name}"`, field.metadata)));
+          .forEach((field) => blocks.push(buildMetadataBlock(`Column ${schemaPrefix}${DbmlExporter.quote(table.name)}.${DbmlExporter.quote(field.name)}`, field.metadata)));
       });
 
       tableGroupIds
         .map((tableGroupId) => model.tableGroups[tableGroupId])
         .filter((tableGroup) => !isEmpty(tableGroup.metadata))
-        .forEach((tableGroup) => blocks.push(buildMetadataBlock(`TableGroup "${tableGroup.name}"`, tableGroup.metadata)));
+        .forEach((tableGroup) => blocks.push(buildMetadataBlock(`TableGroup ${DbmlExporter.quote(tableGroup.name)}`, tableGroup.metadata)));
     });
 
     Object
       .values(model.notes)
       .filter((note) => !isEmpty(note.metadata))
-      .forEach((note) => blocks.push(buildMetadataBlock(`Note ${note.name}`, note.metadata)));
+      .forEach((note) => blocks.push(buildMetadataBlock(`Note ${addDoubleQuoteIfNeeded(note.name)}`, note.metadata)));
 
     return blocks.join('\n');
   }
@@ -545,7 +545,7 @@ class DbmlExporter {
     const { name, databaseType, note } = model.database['1'];
     if (!name && !databaseType && !note) return '';
 
-    const projectName = name ? ` "${name}"` : '';
+    const projectName = name ? ` ${DbmlExporter.quote(name)}` : '';
     const databaseTypeStr = databaseType ? `  database_type: ${DbmlExporter.escapeNote(databaseType)}\n` : '';
     const noteStr = note ? `  Note: ${DbmlExporter.escapeNote(note)}\n` : '';
 

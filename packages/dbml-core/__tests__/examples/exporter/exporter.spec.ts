@@ -427,3 +427,81 @@ describe("@dbml/core - exporter quotes names in DBML", () => {
     expect(schema.tables[0].checks[0].name).toBe("it's");
   });
 });
+
+describe("@dbml/core - exporter escapes the names of DBML elements", () => {
+  const roundTrip = (dbml: string) => {
+    const res = exporter.export(dbml, "dbml");
+    return { res, db: new Parser().parse(res, "dbmlv2") };
+  };
+
+  test("escapes quotes and backslashes in table, column, ref and table group names", () => {
+    const { res, db } = roundTrip(`
+Table "a\\"b" {
+  "c\\"d" int [pk]
+  "e\\\\f" int
+}
+Table "s\\"1"."t" {
+  "id" int
+}
+Ref "r\\"1": "s\\"1"."t"."id" > "a\\"b"."c\\"d"
+TableGroup "g\\"1" {
+  "a\\"b"
+}
+`);
+    const publicSchema = db.schemas.find((schema) => schema.name === "public")!;
+    expect(publicSchema.tables[0].name).toBe('a"b');
+    expect(publicSchema.tables[0].fields.map((field) => field.name)).toEqual(['c"d', "e\\f"]);
+    expect(publicSchema.refs[0].name).toBe('r"1');
+    expect(publicSchema.tableGroups[0].name).toBe('g"1');
+    expect(db.schemas.map((schema) => schema.name)).toContain('s"1');
+    expect(exporter.export(res, "dbml")).toBe(res);
+  });
+
+  test("escapes quotes in the project name and in enum names", () => {
+    const { db } = roundTrip(`
+Project "p\\"1" {
+  database_type: 'PostgreSQL'
+}
+Enum "e\\"1" {
+  "x"
+}
+`);
+    expect(db.name).toBe('p"1');
+    expect(db.schemas[0].enums[0].name).toBe('e"1');
+  });
+
+  test("escapes quotes in dep endpoints and metadata targets", () => {
+    const { res } = roundTrip(`
+Table "a\\"b" {
+  "c\\"d" int
+}
+Table t {
+  id int
+}
+Dep: "a\\"b"."c\\"d" -> t.id
+Metadata Table "a\\"b" {
+  owner: 'x'
+}
+Metadata Column "a\\"b"."c\\"d" {
+  owner: 'y'
+}
+`);
+    expect(res).toContain('Dep: "a\\"b"."c\\"d" -> "t"."id"');
+    expect(res).toContain('Metadata Table "a\\"b" {');
+    expect(res).toContain('Metadata Column "a\\"b"."c\\"d" {');
+  });
+
+  test("quotes sticky note names only when they need it", () => {
+    const { res, db } = roundTrip(`
+Note "my note" {
+  'one'
+}
+Note plain {
+  'two'
+}
+`);
+    expect(res).toContain('Note "my note" {');
+    expect(res).toContain("Note plain {");
+    expect(db.notes.map((note) => note.name)).toEqual(["my note", "plain"]);
+  });
+});
