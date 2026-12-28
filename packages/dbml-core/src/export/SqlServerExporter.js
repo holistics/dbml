@@ -17,7 +17,7 @@ import MssqlASTGen from '../parse/ANTLR/ASTGeneration/mssql/MssqlASTGen';
 
 class SqlServerExporter {
   static exportRecords (model) {
-    const records = Object.values(model.records || {}).filter((r) => !r.example);
+    const records = Object.values(model.records || {}).filter((r) => !r.example && r.values && r.values.length > 0);
     if (isEmpty(records)) {
       return [];
     }
