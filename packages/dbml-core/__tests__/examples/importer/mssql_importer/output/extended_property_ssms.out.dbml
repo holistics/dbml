@@ -1,0 +1,10 @@
+Table "dbo"."customers" {
+  "id" int [not null]
+  "name" nvarchar(50) [note: '''The customer\'s full name''']
+  Note: 'People who can place an order'
+}
+
+Table "sales"."orders" {
+  "id" int [not null, note: 'Order number']
+  Note: 'Unicode text, plain names'
+}
