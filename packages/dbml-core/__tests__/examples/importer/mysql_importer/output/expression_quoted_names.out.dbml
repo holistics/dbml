@@ -1,0 +1,19 @@
+Table "products" {
+  "id" int [pk, not null]
+  "price" decimal(10,2) [check: `price > 0`]
+  "discount" decimal(10,2) [default: `price * 0.1`]
+  "list_price" decimal(10,2) [default: `price`]
+  "name" varchar(50)
+  "status" varchar(10) [check: `products.status in (_utf8mb4'new',_utf8mb4'old')`]
+  "attributes" longtext [check: `json_valid(attributes)`]
+
+  Checks {
+    `(discount < price)` [name: 'products_chk_1']
+    `id > 0` [name: 'products_chk_2']
+  }
+
+  Indexes {
+    (`(lower(name))` [desc]) [name: "idx_name"]
+    `(price - discount)` [name: "idx_total"]
+  }
+}

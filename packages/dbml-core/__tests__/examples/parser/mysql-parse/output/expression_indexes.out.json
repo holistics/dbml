@@ -1882,7 +1882,7 @@
           "columns": [
             {
               "type": "expression",
-              "value": "(LOWER(`col-name`))"
+              "value": "(LOWER(\"col-name\"))"
             }
           ]
         }
