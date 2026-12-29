@@ -509,7 +509,7 @@ Dep: b -> a [run mode: 'nightly']
   expect(excludeMetadataValueToken(deps[1].metadata)).toEqual({ 'run mode': { value: 'nightly', type: 'string' } });
 });
 
-// Setting names that are also Object.prototype keys must be handled like any other custom name (`foo`)
+// Object.prototype keys must behave like any other custom name
 describe('@dbml/core - setting names that are Object.prototype keys', () => {
   const diagnosticsOf = (dbml: string): string[] => {
     try {
@@ -522,10 +522,16 @@ describe('@dbml/core - setting names that are Object.prototype keys', () => {
   };
 
   test.each(['constructor', '__proto__'])('%s', (name) => {
-    const bare = (key: string) => `Table t {\n  id int [${key}]\n}\n`;
+    const bare = (key: string) => `Table t {
+  id int [${key}]
+}
+`;
     expect(diagnosticsOf(bare(name))).toEqual(diagnosticsOf(bare('foo')).map((m) => m.replace("'foo'", `'${name}'`)));
 
-    const database = parse(`Table t [${name}: 'a'] {\n  id int [${name}: 'b']\n}\n`);
+    const database = parse(`Table t [${name}: 'a'] {
+  id int [${name}: 'b']
+}
+`);
     const table = database.schemas[0].tables[0];
     expect(excludeMetadataValueToken(table.metadata)).toEqual({ [name]: { value: 'a', type: 'string' } });
     expect(excludeMetadataValueToken(table.fields[0].metadata)).toEqual({ [name]: { value: 'b', type: 'string' } });
@@ -535,8 +541,15 @@ describe('@dbml/core - setting names that are Object.prototype keys', () => {
     const normalized = database.normalize();
     expect(Object.keys(Object.values(normalized.tables)[0].metadata)).toEqual([name]);
 
-    const exported = exporter.export(`Table t [${name}: 'a'] {\n  id int [${name}: 'b']\n}\n`, 'dbml');
-    expect(exported).toContain(`Metadata Table "t" {\n  ${name}: 'a'\n}`);
-    expect(exported).toContain(`Metadata Column "t"."id" {\n  ${name}: 'b'\n}`);
+    const exported = exporter.export(`Table t [${name}: 'a'] {
+  id int [${name}: 'b']
+}
+`, 'dbml');
+    expect(exported).toContain(`Metadata Table "t" {
+  ${name}: 'a'
+}`);
+    expect(exported).toContain(`Metadata Column "t"."id" {
+  ${name}: 'b'
+}`);
   });
 });
