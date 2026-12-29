@@ -1,0 +1,12 @@
+Table "dbo"."products" {
+  "id" int [not null]
+  "price" int [not null]
+  "stock" int
+  "status" varchar(20)
+
+  Checks {
+    `([price]>(0))` [name: 'CK_products_price']
+    `([stock]>=(0) AND [stock]<=(1000))` [name: 'CK_products_stock']
+    `([status]='sold' OR [status]='new')`
+  }
+}
