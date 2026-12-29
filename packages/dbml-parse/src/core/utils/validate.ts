@@ -263,7 +263,8 @@ export function isValidColumnType (type: SyntaxNode): boolean {
 export type Settings = Record<SettingName | string, AttributeNode[]>;
 
 export function aggregateSettingList (settingList?: ListExpressionNode): Report<Settings> {
-  const map: Settings = {};
+  // Null-prototype: setting names are user-written (see `@/core/utils/object`)
+  const map: Settings = Object.create(null);
   const errors: CompileError[] = [];
 
   if (!settingList) {
