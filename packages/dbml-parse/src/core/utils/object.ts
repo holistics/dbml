@@ -1,8 +1,6 @@
-// Helpers for plain objects keyed by user-written names (setting names, metadata keys).
-// A plain lookup like `obj[name]` finds inherited members for names such as `constructor` or `__proto__`,
-// and a plain assignment `obj['__proto__'] = v` changes the object's prototype instead of storing the key.
-// Internal maps grouping by such names are created with `Object.create(null)`; registries are read with `getOwnedProp`,
-// and objects that end up in the output are written with `setOwnedProp`, so they keep `Object.prototype`.
+// Prototype-safe access for objects keyed by user-written names
+// `getOwnedProp` skips inherited keys like `constructor`
+// `setOwnedProp` bypasses the `__proto__` setter via defineProperty
 
 // The value stored under `key` on `record` itself, ignoring anything inherited from its prototype
 export function getOwnedProp<R extends object> (record: R, key: string): R[keyof R] | undefined {
