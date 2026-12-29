@@ -1,0 +1,18 @@
+Table users {
+  id integer [pk, increment]
+  email varchar
+}
+
+Table "shop"."orders" {
+  id serial [pk, increment]
+  user_id integer
+}
+
+Records users(id, email) {
+  1, 'a@x.com'
+  2, 'b@x.com'
+}
+
+Records shop.orders(id, user_id) {
+  10, 1
+}

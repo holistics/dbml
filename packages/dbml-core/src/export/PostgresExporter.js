@@ -189,7 +189,17 @@ class PostgresExporter {
 
       const valuesClause = valueRows.join(',\n  ');
 
-      return `INSERT INTO ${tableRef} ${columnList}\nVALUES\n  ${valuesClause};`;
+      // Explicit ids leave an identity/serial sequence behind them: move it past the
+      // inserted values, or the next insert without an id fails with a duplicate key.
+      const table = model.tables[record.tableId];
+      const incrementColumns = table
+        ? table.fieldIds.map((fieldId) => model.fields[fieldId]).filter((field) => field.increment && columns.includes(field.name))
+        : [];
+      const sequenceSyncs = incrementColumns.map(({ name }) => (
+        `SELECT setval(pg_get_serial_sequence(${PostgresASTGen.quoteString(tableRef)}, ${PostgresASTGen.quoteString(name)}), (SELECT MAX("${name}") FROM ${tableRef}));`
+      ));
+
+      return [`INSERT INTO ${tableRef} ${columnList}\nVALUES\n  ${valuesClause};`, ...sequenceSyncs].join('\n');
     }).filter(Boolean);
 
     return insertStatements;
