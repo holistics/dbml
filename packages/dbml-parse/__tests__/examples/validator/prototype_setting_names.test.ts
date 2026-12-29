@@ -16,106 +16,152 @@ function collectErrors (source: string) {
   return interpret(source).getErrors().map((e) => ({ code: e.code, diagnostic: e.diagnostic }));
 }
 
-// Compare errors for `name` against `foo` - they must match except for the key name in the message
-function expectSameDiagnostics (makeInput: (k: string) => string, name: string) {
-  const expected = collectErrors(makeInput('foo'))
+function expectMatchingErrors (actual: string, expected: string, name: string) {
+  const expectedErrors = collectErrors(expected)
     .map((d) => ({ ...d, diagnostic: d.diagnostic.replace("'foo'", `'${name}'`) }));
-  expect(collectErrors(makeInput(name))).toEqual(expected);
+  expect(collectErrors(actual)).toEqual(expectedErrors);
 }
 
-// The key must be stored as an own property, same shape as `foo`
-function expectOwnMetadata (makeInput: (k: string) => string, getHolder: (db: Database) => Record<string, unknown>, name: string, property = 'metadata') {
-  const fooHolder = getHolder(interpret(makeInput('foo')).getValue() as Database);
-  const nameHolder = getHolder(interpret(makeInput(name)).getValue() as Database);
-
-  expect(Object.prototype.hasOwnProperty.call(nameHolder[property], name)).toBe(true);
-  expect(Object.keys(nameHolder[property] as object)).toEqual([name]);
-  expect(Object.getPrototypeOf(nameHolder[property])).toBe(Object.prototype);
-  expect(Object.keys(nameHolder)).toEqual(Object.keys(fooHolder));
+function expectOwnEntry (holder: Record<string, unknown>, name: string, property = 'metadata') {
+  expect(Object.prototype.hasOwnProperty.call(holder[property], name)).toBe(true);
+  expect(Object.keys(holder[property] as object)).toEqual([name]);
+  expect(Object.getPrototypeOf(holder[property])).toBe(Object.prototype);
 }
 
 describe('[example] setting and metadata names that are Object.prototype keys', () => {
   describe.each(PROTOTYPE_NAMES)('%s', (name) => {
     test('column setting without value', () => {
-      expectSameDiagnostics((k) => `Table t {
-  id int [${k}]
+      expectMatchingErrors(`Table t {
+  id int [${name}]
+}`, `Table t {
+  id int [foo]
 }`, name);
     });
 
     test('column setting with value', () => {
-      const make = (k: string) => `Table t {
-  id int [${k}: 'x']
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.tables[0].fields[0], name);
+      expectMatchingErrors(`Table t {
+  id int [${name}: 'x']
+}`, `Table t {
+  id int [foo: 'x']
+}`, name);
+
+      const db = interpret(`Table t {
+  id int [${name}: 'x']
+}`).getValue() as Database;
+      expectOwnEntry(db.tables[0].fields[0], name);
     });
 
     test('table setting without value', () => {
-      expectSameDiagnostics((k) => `Table t [${k}] {
+      expectMatchingErrors(`Table t [${name}] {
+  id int
+}`, `Table t [foo] {
   id int
 }`, name);
     });
 
     test('table setting with value', () => {
-      const make = (k: string) => `Table t [${k}: 'x'] {
+      expectMatchingErrors(`Table t [${name}: 'x'] {
   id int
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.tables[0], name);
+}`, `Table t [foo: 'x'] {
+  id int
+}`, name);
+
+      const db = interpret(`Table t [${name}: 'x'] {
+  id int
+}`).getValue() as Database;
+      expectOwnEntry(db.tables[0], name);
     });
 
     test('tablegroup setting', () => {
-      const make = (k: string) => `Table t { id int }
-TableGroup g [${k}: 'x'] {
+      expectMatchingErrors(`Table t { id int }
+TableGroup g [${name}: 'x'] {
   t
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.tableGroups[0], name);
+}`, `Table t { id int }
+TableGroup g [foo: 'x'] {
+  t
+}`, name);
+
+      const db = interpret(`Table t { id int }
+TableGroup g [${name}: 'x'] {
+  t
+}`).getValue() as Database;
+      expectOwnEntry(db.tableGroups[0], name);
     });
 
     test('ref setting', () => {
-      const make = (k: string) => `Table a { id int }
+      expectMatchingErrors(`Table a { id int }
 Table b { id int }
-Ref: a.id > b.id [${k}: 'x']`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.refs[0], name);
+Ref: a.id > b.id [${name}: 'x']`, `Table a { id int }
+Table b { id int }
+Ref: a.id > b.id [foo: 'x']`, name);
+
+      const db = interpret(`Table a { id int }
+Table b { id int }
+Ref: a.id > b.id [${name}: 'x']`).getValue() as Database;
+      expectOwnEntry(db.refs[0], name);
     });
 
     test('dep setting', () => {
-      const make = (k: string) => `Table a { id int }
+      expectMatchingErrors(`Table a { id int }
 Table b { id int }
-Dep p [${k}: 'x'] {
+Dep p [${name}: 'x'] {
   a -> b
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.deps[0], name);
+}`, `Table a { id int }
+Table b { id int }
+Dep p [foo: 'x'] {
+  a -> b
+}`, name);
+
+      const db = interpret(`Table a { id int }
+Table b { id int }
+Dep p [${name}: 'x'] {
+  a -> b
+}`).getValue() as Database;
+      expectOwnEntry(db.deps[0], name);
     });
 
     test('note setting', () => {
-      const make = (k: string) => `Note n [${k}: 'x'] {
+      expectMatchingErrors(`Note n [${name}: 'x'] {
   'hi'
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.notes[0], name);
+}`, `Note n [foo: 'x'] {
+  'hi'
+}`, name);
+
+      const db = interpret(`Note n [${name}: 'x'] {
+  'hi'
+}`).getValue() as Database;
+      expectOwnEntry(db.notes[0], name);
     });
 
     test('enum element setting', () => {
-      expectSameDiagnostics((k) => `Enum e {
-  a [${k}: 'x']
+      expectMatchingErrors(`Enum e {
+  a [${name}: 'x']
+}`, `Enum e {
+  a [foo: 'x']
 }`, name);
     });
 
     test('index setting', () => {
-      expectSameDiagnostics((k) => `Table t {
+      expectMatchingErrors(`Table t {
   id int
   indexes {
-    id [${k}: 'x']
+    id [${name}: 'x']
+  }
+}`, `Table t {
+  id int
+  indexes {
+    id [foo: 'x']
   }
 }`, name);
     });
 
     test('table partial setting', () => {
-      expectSameDiagnostics((k) => `TablePartial p [${k}: 'x'] {
+      expectMatchingErrors(`TablePartial p [${name}: 'x'] {
+  id int
+}
+Table t {
+  ~p
+}`, `TablePartial p [foo: 'x'] {
   id int
 }
 Table t {
@@ -124,102 +170,183 @@ Table t {
     });
 
     test('table partial column setting', () => {
-      const make = (k: string) => `TablePartial p {
-  id int [${k}: 'x']
+      expectMatchingErrors(`TablePartial p {
+  id int [${name}: 'x']
 }
 Table t {
   ~p
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.tablePartials[0].fields[0], name);
+}`, `TablePartial p {
+  id int [foo: 'x']
+}
+Table t {
+  ~p
+}`, name);
+
+      const db = interpret(`TablePartial p {
+  id int [${name}: 'x']
+}
+Table t {
+  ~p
+}`).getValue() as Database;
+      expectOwnEntry(db.tablePartials[0].fields[0], name);
     });
 
     test('Metadata Table', () => {
-      const make = (k: string) => `Table t { id int }
+      expectMatchingErrors(`Table t { id int }
 Metadata Table t {
-  ${k}: 'x'
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.tables[0], name);
+  ${name}: 'x'
+}`, `Table t { id int }
+Metadata Table t {
+  foo: 'x'
+}`, name);
+
+      const db = interpret(`Table t { id int }
+Metadata Table t {
+  ${name}: 'x'
+}`).getValue() as Database;
+      expectOwnEntry(db.tables[0], name);
     });
 
     test('Metadata Column', () => {
-      const make = (k: string) => `Table t { id int }
+      expectMatchingErrors(`Table t { id int }
 Metadata Column t.id {
-  ${k}: 'x'
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.tables[0].fields[0], name);
+  ${name}: 'x'
+}`, `Table t { id int }
+Metadata Column t.id {
+  foo: 'x'
+}`, name);
+
+      const db = interpret(`Table t { id int }
+Metadata Column t.id {
+  ${name}: 'x'
+}`).getValue() as Database;
+      expectOwnEntry(db.tables[0].fields[0], name);
     });
 
     test('Metadata Ref', () => {
-      const make = (k: string) => `Table a { id int }
+      expectMatchingErrors(`Table a { id int }
 Table b { id int }
 Ref r: a.id > b.id
 Metadata Ref r {
-  ${k}: 'x'
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.refs[0], name);
+  ${name}: 'x'
+}`, `Table a { id int }
+Table b { id int }
+Ref r: a.id > b.id
+Metadata Ref r {
+  foo: 'x'
+}`, name);
+
+      const db = interpret(`Table a { id int }
+Table b { id int }
+Ref r: a.id > b.id
+Metadata Ref r {
+  ${name}: 'x'
+}`).getValue() as Database;
+      expectOwnEntry(db.refs[0], name);
     });
 
     test('Metadata Dep', () => {
-      const make = (k: string) => `Table a { id int }
+      expectMatchingErrors(`Table a { id int }
 Table b { id int }
 Dep p {
   a -> b
 }
 Metadata Dep p {
-  ${k}: 'x'
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.deps[0], name);
+  ${name}: 'x'
+}`, `Table a { id int }
+Table b { id int }
+Dep p {
+  a -> b
+}
+Metadata Dep p {
+  foo: 'x'
+}`, name);
+
+      const db = interpret(`Table a { id int }
+Table b { id int }
+Dep p {
+  a -> b
+}
+Metadata Dep p {
+  ${name}: 'x'
+}`).getValue() as Database;
+      expectOwnEntry(db.deps[0], name);
     });
 
     test('arch node setting', () => {
-      const make = (k: string) => `${ARCH_HEADER}
-Server api [${k}: 'x']`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.nodes![0], name);
+      expectMatchingErrors(`${ARCH_HEADER}
+Server api [${name}: 'x']`, `${ARCH_HEADER}
+Server api [foo: 'x']`, name);
+
+      const db = interpret(`${ARCH_HEADER}
+Server api [${name}: 'x']`).getValue() as Database;
+      expectOwnEntry(db.nodes![0], name);
     });
 
     test('arch group setting', () => {
-      const make = (k: string) => `${ARCH_HEADER}
+      expectMatchingErrors(`${ARCH_HEADER}
 Server api
-Group g [${k}: 'x'] { api }`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.groups![0], name);
+Group g [${name}: 'x'] { api }`, `${ARCH_HEADER}
+Server api
+Group g [foo: 'x'] { api }`, name);
+
+      const db = interpret(`${ARCH_HEADER}
+Server api
+Group g [${name}: 'x'] { api }`).getValue() as Database;
+      expectOwnEntry(db.groups![0], name);
     });
 
     test('arch Metadata block', () => {
-      const make = (k: string) => `${ARCH_HEADER}
+      expectMatchingErrors(`${ARCH_HEADER}
 Server api
 Metadata api {
-  ${k}: 'x'
-}`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.nodes![0], name);
+  ${name}: 'x'
+}`, `${ARCH_HEADER}
+Server api
+Metadata api {
+  foo: 'x'
+}`, name);
+
+      const db = interpret(`${ARCH_HEADER}
+Server api
+Metadata api {
+  ${name}: 'x'
+}`).getValue() as Database;
+      expectOwnEntry(db.nodes![0], name);
     });
 
     test('arch link setting', () => {
-      const make = (k: string) => `${ARCH_HEADER}
+      expectMatchingErrors(`${ARCH_HEADER}
 Server a
 Server b
-Link: a > b [${k}: 'x']`;
-      expectSameDiagnostics(make, name);
-      expectOwnMetadata(make, (db) => db.links![0], name, 'settings');
+Link: a > b [${name}: 'x']`, `${ARCH_HEADER}
+Server a
+Server b
+Link: a > b [foo: 'x']`, name);
+
+      const db = interpret(`${ARCH_HEADER}
+Server a
+Server b
+Link: a > b [${name}: 'x']`).getValue() as Database;
+      expectOwnEntry(db.links![0], name, 'settings');
     });
 
     test('custom Project field', () => {
-      const make = (key: string) => `Project p {
-  ${key}: 'x'
-}`;
-      const foo = interpret(make('foo')).getValue()!.project as Record<string, unknown>;
-      const project = interpret(make(name)).getValue()!.project as Record<string, unknown>;
+      expectMatchingErrors(`Project p {
+  ${name}: 'x'
+}`, `Project p {
+  foo: 'x'
+}`, name);
 
-      expectSameDiagnostics(make, name);
+      const project = interpret(`Project p {
+  ${name}: 'x'
+}`).getValue()!.project as Record<string, unknown>;
+      const fooProject = interpret(`Project p {
+  foo: 'x'
+}`).getValue()!.project as Record<string, unknown>;
+
       expect(Object.prototype.hasOwnProperty.call(project, name)).toBe(true);
-      expect(project[name]).toEqual(foo.foo);
+      expect(project[name]).toEqual(fooProject.foo);
       expect(Object.getPrototypeOf(project)).toBe(Object.prototype);
     });
   });
