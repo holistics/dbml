@@ -12,7 +12,7 @@ import {
   DATA_TYPE,
   TABLE_CONSTRAINT_KIND,
 } from '../constants';
-import { getOriginalText, getOriginalTextWithoutComment } from '../helpers';
+import { getOriginalTextWithoutComment } from '../helpers';
 import { DEFAULT_SCHEMA_NAME } from '../../../../model_structure/config';
 import {
   CARDINALITY_MANY,

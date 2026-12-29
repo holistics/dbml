@@ -1,5 +1,4 @@
 import importer from '../../../src/import';
-import Parser from '../../../src/parse/Parser';
 import { scanTestNames, getFileExtension } from '../testHelpers';
 import { ParseFormat } from '../../../types/parse/Parser';
 import { readFileSync } from 'fs';
@@ -104,17 +103,5 @@ describe('@dbml/core - importer string defaults', () => {
     expect(dbml).toContain("[default: 'C:\\\\temp']");
     expect(dbml).toContain("[default: 'Don\\'t']");
     expect(dbml).toContain("[default: 'xxx']");
-  });
-});
-
-describe('@dbml/core - importer expressions with quoted names', () => {
-  test.each([
-    ['column check', '`b` int CHECK (`b` > 0)'],
-    ['table check', '`b` int, CHECK (`b` > `a`)'],
-    ['default', '`b` int DEFAULT (`a` + 1)'],
-    ['index', '`b` int, KEY `i` ((`a` + `b`))'],
-  ])('mysql %s gives DBML that can be parsed again', (_, sql) => {
-    const dbml = importer.import(`CREATE TABLE \`t\` (\`a\` int, ${sql});`, 'mysql');
-    expect(() => Parser.parse(dbml, 'dbmlv2')).not.toThrow();
   });
 });

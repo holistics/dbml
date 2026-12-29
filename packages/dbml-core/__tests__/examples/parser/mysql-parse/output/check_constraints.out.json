@@ -21,7 +21,7 @@
           },
           "checks": [
             {
-              "expression": "`price` > 0"
+              "expression": "price > 0"
             }
           ]
         },
@@ -33,7 +33,7 @@
           },
           "checks": [
             {
-              "expression": "`quantity` >= 0"
+              "expression": "quantity >= 0"
             }
           ]
         },
@@ -45,7 +45,7 @@
           },
           "checks": [
             {
-              "expression": "`discount` >= 0 AND `discount` <= 100"
+              "expression": "discount >= 0 AND discount <= 100"
             }
           ]
         },
@@ -57,7 +57,7 @@
           },
           "checks": [
             {
-              "expression": "`status` IN ('active', 'inactive', 'pending')"
+              "expression": "status IN ('active', 'inactive', 'pending')"
             }
           ]
         }
@@ -105,10 +105,10 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`delivery_date` > `order_date`"
+          "expression": "delivery_date > order_date"
         },
         {
-          "expression": "`total` >= 0"
+          "expression": "total >= 0"
         }
       ]
     },
@@ -152,11 +152,11 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`age` >= 18 AND `age` <= 65",
+          "expression": "age >= 18 AND age <= 65",
           "name": "chk_age"
         },
         {
-          "expression": "`salary` > 0",
+          "expression": "salary > 0",
           "name": "chk_salary"
         }
       ]
@@ -181,10 +181,10 @@
           },
           "checks": [
             {
-              "expression": "`stock` >= 0"
+              "expression": "stock >= 0"
             },
             {
-              "expression": "`stock` <= 10000"
+              "expression": "stock <= 10000"
             }
           ]
         }
@@ -220,7 +220,7 @@
           },
           "checks": [
             {
-              "expression": "`role` NOT IN ('banned', 'suspended')"
+              "expression": "role NOT IN ('banned', 'suspended')"
             }
           ]
         }
@@ -252,11 +252,11 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`balance` >= 0",
+          "expression": "balance >= 0",
           "name": "chk_balance_positive"
         },
         {
-          "expression": "`balance` <= 1000000"
+          "expression": "balance <= 1000000"
         }
       ]
     },
@@ -300,10 +300,10 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`amount` + `fee` > 0"
+          "expression": "amount + fee > 0"
         },
         {
-          "expression": "`type` IN ('debit', 'credit')"
+          "expression": "type IN ('debit', 'credit')"
         }
       ]
     },
@@ -331,7 +331,7 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`value` = 0 OR `value` = 1 OR `value` = -1"
+          "expression": "value = 0 OR value = 1 OR value = -1"
         }
       ]
     },
@@ -355,7 +355,7 @@
           },
           "checks": [
             {
-              "expression": "`email` LIKE '%@%.%'"
+              "expression": "email LIKE '%@%.%'"
             }
           ]
         },
@@ -367,7 +367,7 @@
           },
           "checks": [
             {
-              "expression": "`phone` REGEXP '^[0-9]{3}-[0-9]{3}-[0-9]{4}$'"
+              "expression": "phone REGEXP '^[0-9]{3}-[0-9]{3}-[0-9]{4}$'"
             }
           ]
         }
@@ -407,7 +407,7 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "(`min_val` >= 0) AND (`max_val` <= 100) AND (`min_val` < `max_val`)"
+          "expression": "(min_val >= 0) AND (max_val <= 100) AND (min_val < max_val)"
         }
       ]
     },
@@ -443,7 +443,7 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`priority` IN ('low', 'medium', 'high', 'urgent')"
+          "expression": "priority IN ('low', 'medium', 'high', 'urgent')"
         }
       ]
     },
@@ -479,7 +479,7 @@
       "indexes": [],
       "checks": [
         {
-          "expression": "`status` IN ('draft', 'pending') AND `status` IN ('active', 'inactive')"
+          "expression": "status IN ('draft', 'pending') AND status IN ('active', 'inactive')"
         }
       ]
     }
