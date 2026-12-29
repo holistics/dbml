@@ -511,7 +511,7 @@ Dep: b -> a [run mode: 'nightly']
 
 // Object.prototype keys must behave like any other custom name
 describe('@dbml/core - setting names that are Object.prototype keys', () => {
-  const diagnosticsOf = (dbml: string): string[] => {
+  const collectParseErrors = (dbml: string): string[] => {
     try {
       parse(dbml);
     } catch (error: any) {
@@ -522,11 +522,11 @@ describe('@dbml/core - setting names that are Object.prototype keys', () => {
   };
 
   test.each(['constructor', '__proto__'])('%s', (name) => {
-    const bare = (key: string) => `Table t {
+    const makeColumnSetting = (key: string) => `Table t {
   id int [${key}]
 }
 `;
-    expect(diagnosticsOf(bare(name))).toEqual(diagnosticsOf(bare('foo')).map((m) => m.replace("'foo'", `'${name}'`)));
+    expect(collectParseErrors(makeColumnSetting(name))).toEqual(collectParseErrors(makeColumnSetting('foo')).map((m) => m.replace("'foo'", `'${name}'`)));
 
     const database = parse(`Table t [${name}: 'a'] {
   id int [${name}: 'b']

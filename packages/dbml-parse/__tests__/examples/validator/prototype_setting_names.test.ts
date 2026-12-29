@@ -14,49 +14,49 @@ diagram_type: arch
 `;
 
 interface Case {
-  source: (key: string) => string;
-  holder?: (db: Database) => any;
+  makeInput: (key: string) => string;
+  getHolder?: (db: Database) => Record<string, unknown>;
   property?: 'metadata' | 'settings';
 }
 
 const CASES: Record<string, Case> = {
   'column setting, no value': {
-    source: (k) => `Table t {
+    makeInput: (k) => `Table t {
   id int [${k}]
 }`,
   },
   'column setting': {
-    source: (k) => `Table t {
+    makeInput: (k) => `Table t {
   id int [${k}: 'x']
 }`,
     holder: (db) => db.tables[0].fields[0],
   },
   'table setting, no value': {
-    source: (k) => `Table t [${k}] {
+    makeInput: (k) => `Table t [${k}] {
   id int
 }`,
   },
   'table setting': {
-    source: (k) => `Table t [${k}: 'x'] {
+    makeInput: (k) => `Table t [${k}: 'x'] {
   id int
 }`,
     holder: (db) => db.tables[0],
   },
   'tablegroup setting': {
-    source: (k) => `Table t { id int }
+    makeInput: (k) => `Table t { id int }
 TableGroup g [${k}: 'x'] {
   t
 }`,
     holder: (db) => db.tableGroups[0],
   },
   'ref setting': {
-    source: (k) => `Table a { id int }
+    makeInput: (k) => `Table a { id int }
 Table b { id int }
 Ref: a.id > b.id [${k}: 'x']`,
     holder: (db) => db.refs[0],
   },
   'dep setting': {
-    source: (k) => `Table a { id int }
+    makeInput: (k) => `Table a { id int }
 Table b { id int }
 Dep p [${k}: 'x'] {
   a -> b
@@ -64,18 +64,18 @@ Dep p [${k}: 'x'] {
     holder: (db) => db.deps[0],
   },
   'note setting': {
-    source: (k) => `Note n [${k}: 'x'] {
+    makeInput: (k) => `Note n [${k}: 'x'] {
   'hi'
 }`,
     holder: (db) => db.notes[0],
   },
   'enum element setting': {
-    source: (k) => `Enum e {
+    makeInput: (k) => `Enum e {
   a [${k}: 'x']
 }`,
   },
   'index setting': {
-    source: (k) => `Table t {
+    makeInput: (k) => `Table t {
   id int
   indexes {
     id [${k}: 'x']
@@ -83,7 +83,7 @@ Dep p [${k}: 'x'] {
 }`,
   },
   'table partial setting': {
-    source: (k) => `TablePartial p [${k}: 'x'] {
+    makeInput: (k) => `TablePartial p [${k}: 'x'] {
   id int
 }
 Table t {
@@ -91,7 +91,7 @@ Table t {
 }`,
   },
   'table partial column setting': {
-    source: (k) => `TablePartial p {
+    makeInput: (k) => `TablePartial p {
   id int [${k}: 'x']
 }
 Table t {
@@ -100,21 +100,21 @@ Table t {
     holder: (db) => db.tablePartials[0].fields[0],
   },
   'Metadata Table': {
-    source: (k) => `Table t { id int }
+    makeInput: (k) => `Table t { id int }
 Metadata Table t {
   ${k}: 'x'
 }`,
     holder: (db) => db.tables[0],
   },
   'Metadata Column': {
-    source: (k) => `Table t { id int }
+    makeInput: (k) => `Table t { id int }
 Metadata Column t.id {
   ${k}: 'x'
 }`,
     holder: (db) => db.tables[0].fields[0],
   },
   'Metadata Ref': {
-    source: (k) => `Table a { id int }
+    makeInput: (k) => `Table a { id int }
 Table b { id int }
 Ref r: a.id > b.id
 Metadata Ref r {
@@ -123,7 +123,7 @@ Metadata Ref r {
     holder: (db) => db.refs[0],
   },
   'Metadata Dep': {
-    source: (k) => `Table a { id int }
+    makeInput: (k) => `Table a { id int }
 Table b { id int }
 Dep p {
   a -> b
@@ -134,23 +134,23 @@ Metadata Dep p {
     holder: (db) => db.deps[0],
   },
   'arch node setting': {
-    source: (k) => `${ARCH}Server api [${k}: 'x']`,
+    makeInput: (k) => `${ARCH}Server api [${k}: 'x']`,
     holder: (db) => db.nodes![0],
   },
   'arch group setting': {
-    source: (k) => `${ARCH}Server api
+    makeInput: (k) => `${ARCH}Server api
 Group g [${k}: 'x'] { api }`,
     holder: (db) => db.groups![0],
   },
   'arch Metadata block': {
-    source: (k) => `${ARCH}Server api
+    makeInput: (k) => `${ARCH}Server api
 Metadata api {
   ${k}: 'x'
 }`,
     holder: (db) => db.nodes![0],
   },
   'arch link setting': {
-    source: (k) => `${ARCH}Server a
+    makeInput: (k) => `${ARCH}Server a
 Server b
 Link: a > b [${k}: 'x']`,
     holder: (db) => db.links![0],
@@ -158,30 +158,30 @@ Link: a > b [${k}: 'x']`,
   },
 };
 
-function diagnostics (source: string) {
+function collectErrors (source: string) {
   return interpret(source).getErrors().map((e) => ({ code: e.code, diagnostic: e.diagnostic }));
 }
 
-function entryOf (holder: any, property: string, key: string) {
+function extractEntryWithoutToken (holder: any, property: string, key: string) {
   const entry = holder[property][key];
   return typeof entry === 'object' ? { value: entry.value, type: entry.type } : entry;
 }
 
 describe('[example] setting and metadata names that are Object.prototype keys', () => {
   describe.each(PROTOTYPE_NAMES)('%s', (name) => {
-    test.each(Object.entries(CASES))('%s', (_, { source, holder, property = 'metadata' }) => {
-      const expected = diagnostics(source('foo'))
+    test.each(Object.entries(CASES))('%s', (_, { makeInput, getHolder, property = 'metadata' }) => {
+      const expected = collectErrors(makeInput('foo'))
         .map((d) => ({ ...d, diagnostic: d.diagnostic.replace("'foo'", `'${name}'`) }));
 
-      expect(diagnostics(source(name))).toEqual(expected);
+      expect(collectErrors(makeInput(name))).toEqual(expected);
 
-      if (!holder) return;
-      const fooHolder = holder(interpret(source('foo')).getValue() as Database);
-      const nameHolder = holder(interpret(source(name)).getValue() as Database);
+      if (!getHolder) return;
+      const fooHolder = getHolder(interpret(makeInput('foo')).getValue() as Database);
+      const nameHolder = getHolder(interpret(makeInput(name)).getValue() as Database);
 
       expect(Object.prototype.hasOwnProperty.call(nameHolder[property], name)).toBe(true);
       expect(Object.keys(nameHolder[property])).toEqual([name]);
-      expect(entryOf(nameHolder, property, name)).toEqual(entryOf(fooHolder, property, 'foo'));
+      expect(extractEntryWithoutToken(nameHolder, property, name)).toEqual(extractEntryWithoutToken(fooHolder, property, 'foo'));
       expect(Object.getPrototypeOf(nameHolder[property])).toBe(Object.prototype);
 
       expect(Object.keys(nameHolder)).toEqual(Object.keys(fooHolder));
@@ -202,21 +202,21 @@ describe('[example] setting and metadata names that are Object.prototype keys', 
   });
 
   test.each(PROTOTYPE_NAMES)('an arch element keyword %s is reported like any unknown keyword', (name) => {
-    const expected = diagnostics(`${ARCH}Foo api`)
+    const expected = collectErrors(`${ARCH}Foo api`)
       .map((d) => ({ ...d, diagnostic: d.diagnostic.replaceAll('Foo', name) }));
 
     expect(expected).not.toEqual([]);
-    expect(diagnostics(`${ARCH}${name} api`)).toEqual(expected);
+    expect(collectErrors(`${ARCH}${name} api`)).toEqual(expected);
   });
 
   test.each(PROTOTYPE_NAMES)('a custom Project field %s is stored like any custom field', (name) => {
-    const source = (key: string) => `Project p {
+    const makeProjectField = (key: string) => `Project p {
   ${key}: 'x'
 }`;
-    const foo = interpret(source('foo')).getValue()!.project as Record<string, unknown>;
-    const project = interpret(source(name)).getValue()!.project as Record<string, unknown>;
+    const foo = interpret(makeProjectField('foo')).getValue()!.project as Record<string, unknown>;
+    const project = interpret(makeProjectField(name)).getValue()!.project as Record<string, unknown>;
 
-    expect(diagnostics(source(name))).toEqual(diagnostics(source('foo')));
+    expect(collectErrors(makeProjectField(name))).toEqual(collectErrors(makeProjectField('foo')));
     expect(Object.prototype.hasOwnProperty.call(project, name)).toBe(true);
     expect(project[name]).toEqual(foo.foo);
     expect(Object.getPrototypeOf(project)).toBe(Object.prototype);
