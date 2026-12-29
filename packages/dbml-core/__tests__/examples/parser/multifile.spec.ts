@@ -187,5 +187,29 @@ describe('@dbml/core', () => {
       `);
       expect(allTables(parser.parseDbmlProject(entry))).toHaveLength(2);
     });
+
+    test('imported table keeps the columns of a partial reused under an alias', () => {
+      const parser = new Parser();
+      parser.setDbmlSource(Filepath.from('/b.dbml'), `
+        TablePartial p {
+          name text
+        }
+      `);
+      parser.setDbmlSource(Filepath.from('/mid.dbml'), `
+        reuse { tablepartial p as q } from './b'
+
+        Table t {
+          id int
+          ~q
+        }
+      `);
+      parser.setDbmlSource(Filepath.from('/main.dbml'), 'use * from \'./mid\'');
+
+      for (const entry of ['/mid.dbml', '/main.dbml']) {
+        const [table] = allTables(parser.parseDbmlProject(Filepath.from(entry)));
+        expect(table.name).toBe('t');
+        expect(table.fields.map((f: any) => f.name)).toEqual(['id', 'name']);
+      }
+    });
   });
 });

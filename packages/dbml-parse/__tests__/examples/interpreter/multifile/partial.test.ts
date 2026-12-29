@@ -162,3 +162,44 @@ use { table users } from './a.dbml'
     expect(users.partials).toHaveLength(1);
   });
 });
+
+describe('[edge] imported table injects a partial that has another name in the entry file', () => {
+  function interpret (mid: string, main: string) {
+    const { compiler } = setupCompiler({
+      '/b.dbml': 'TablePartial p { name text }',
+      '/mid.dbml': mid,
+      '/main.dbml': main,
+    });
+    const report = compiler.interpretFile(fp('/main.dbml'));
+    return { db: report.getValue()! as any, errors: report.getErrors() };
+  }
+
+  const tableUsing = (name: string) => `
+Table t {
+  id int
+  ~${name}
+}
+`;
+  const importAsR = `
+use { table t } from './mid'
+use { tablepartial p as r } from './b'
+`;
+
+  test.each([
+    ['reused under an alias', `reuse { tablepartial p as q } from './b'${tableUsing('q')}`, "use * from './mid'", 'p'],
+    ['aliased in the entry only', `use { tablepartial p } from './b'${tableUsing('p')}`, importAsR, 'r'],
+    ['aliased differently in both files', `use { tablepartial p as q } from './b'${tableUsing('q')}`, importAsR, 'r'],
+  ])('partial %s', (_, mid, main, expectedName) => {
+    const { db, errors } = interpret(mid, main);
+    expect(errors).toHaveLength(0);
+    expect(db.tablePartials.map((p: any) => p.name)).toEqual([expectedName]);
+    expect(db.tables[0].partials.map((p: any) => p.name)).toEqual([expectedName]);
+  });
+
+  test('UNSUPPORTED error names the partial and the file that declares it', () => {
+    const { errors } = interpret(`use { tablepartial p as q } from './b'${tableUsing('q')}`, "use * from './mid'");
+    expect(errors).toHaveLength(1);
+    expect(errors[0].code).toBe(CompileErrorCode.UNSUPPORTED);
+    expect(errors[0].diagnostic).toContain("TablePartial p from '/b.dbml' should be imported.");
+  });
+});
