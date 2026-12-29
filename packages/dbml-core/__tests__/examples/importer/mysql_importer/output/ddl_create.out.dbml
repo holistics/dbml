@@ -475,15 +475,15 @@ Table "table_default_fn" {
   "created_at" bigint(20) [not null]
 }
 
-Table "test_table\\" {
+Table "test_table\\\\" {
   "id" INT(11) [pk, not null]
 }
 
-Table "\\test_table" {
+Table "\\\\test_table" {
   "id" INT(11) [pk, not null]
 }
 
-Table "\\test\\_table\\" {
+Table "\\\\test\\\\_table\\\\" {
   "id" INT(11) [pk, not null]
 }
 
