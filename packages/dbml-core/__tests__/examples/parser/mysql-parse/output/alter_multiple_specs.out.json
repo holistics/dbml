@@ -46,7 +46,37 @@
           "checks": []
         }
       ],
-      "indexes": [],
+      "indexes": [
+        {
+          "name": "idx_name",
+          "columns": [
+            {
+              "type": "column",
+              "value": "name"
+            }
+          ]
+        },
+        {
+          "name": "idx_created_desc",
+          "columns": [
+            {
+              "type": "column",
+              "value": "created_at",
+              "sortOrder": "desc"
+            }
+          ]
+        },
+        {
+          "name": "uk_email_updated",
+          "unique": true,
+          "columns": [
+            {
+              "type": "column",
+              "value": "email"
+            }
+          ]
+        }
+      ],
       "checks": [
         {
           "expression": "score >= 0",
@@ -177,6 +207,15 @@
       ],
       "indexes": [
         {
+          "name": "idx_code",
+          "columns": [
+            {
+              "type": "column",
+              "value": "code"
+            }
+          ]
+        },
+        {
           "pk": true,
           "columns": [
             {
@@ -256,6 +295,15 @@
             {
               "type": "column",
               "value": "created_year"
+            }
+          ]
+        },
+        {
+          "name": "idx_data",
+          "columns": [
+            {
+              "type": "column",
+              "value": "data"
             }
           ]
         }

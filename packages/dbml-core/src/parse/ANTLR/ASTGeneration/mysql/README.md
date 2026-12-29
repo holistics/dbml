@@ -205,8 +205,8 @@ This module provides SQL parsing capabilities for MySQL databases, enabling conv
 | **ADD CONSTRAINT** | | |
 | - Named `CHECK` | ✓ | |
 | - Unnamed `CHECK` | ✓ | |
-| - Named `UNIQUE` | ✗ | |
-| - Unnamed `UNIQUE` | ✗ | |
+| - Named `UNIQUE` | ✓ | |
+| - Unnamed `UNIQUE` | ✓ | |
 | - Named `PRIMARY KEY` | ◐ | Name is ignored |
 | - Unnamed `PRIMARY KEY` | ✓ | |
 | - Named `FOREIGN KEY` | ✓ | |
@@ -217,7 +217,8 @@ This module provides SQL parsing capabilities for MySQL databases, enabling conv
 | **ALTER CONSTRAINT** | ✗ | |
 | **RENAME TABLE** | ✗ | |
 | **SET SCHEMA** | ✗ | |
-| **ADD INDEX** | ✗ | |
+| **ADD INDEX** | ✓ | Ignored if a column is not in `CREATE TABLE` |
+| **DROP INDEX** | ✓ | |
 
 ---
 
@@ -226,7 +227,7 @@ This module provides SQL parsing capabilities for MySQL databases, enabling conv
 | Feature | Status | Notes |
 |---------|---------|-------|
 | `DROP TABLE` | ✗ | |
-| `DROP INDEX` | ✗ | |
+| `DROP INDEX` | ✓ | |
 | `ALTER INDEX` | — | Not supported in MySQL |
 | `CREATE VIEW` | ✗ | |
 
@@ -246,8 +247,8 @@ This module provides SQL parsing capabilities for MySQL databases, enabling conv
 
 - **TEMPORARY tables**: Completely ignored during parsing
 - **Column-level indexes in `CREATE TABLE`**: Parse failure for INDEX/KEY definitions inline with columns
-- **`ALTER TABLE` operations**: Limited support; primarily ADD CONSTRAINT (`CHECK`, `FOREIGN KEY`) is functional
-- **DDL modification statements**: `DROP TABLE`, `DROP INDEX` not supported
+- **`ALTER TABLE` operations**: Limited support; primarily ADD CONSTRAINT (`CHECK`, `UNIQUE`, `PRIMARY KEY`, `FOREIGN KEY`), ADD INDEX and DROP INDEX are functional
+- **DDL modification statements**: `DROP TABLE` not supported
 - **`INSERT` ... SELECT**: Subqueries in `INSERT` statements not supported
 - **`CREATE VIEW`**: View definitions are not parsed
 - **FULLTEXT/SPATIAL indexes**: Parsed but ignored in output

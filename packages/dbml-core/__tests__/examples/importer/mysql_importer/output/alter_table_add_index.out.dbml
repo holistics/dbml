@@ -1,0 +1,31 @@
+Table "users" {
+  "id" int(11) [pk, not null]
+  "email" varchar(255) [not null]
+  "first_name" varchar(50)
+  "last_name" varchar(50)
+  "role_id" int(11)
+  "bio" text
+
+  Indexes {
+    email [unique, name: "users_email_unique"]
+    (last_name, first_name [desc]) [type: btree, name: "users_name"]
+    role_id [name: "users_role_id"]
+    bio [name: "users_bio"]
+    (role_id, email) [unique, name: "users_role_email"]
+    `(lower(email))`
+  }
+}
+
+Table "posts" {
+  "id" int [pk]
+  "user_id" int
+  "title" varchar(100)
+  "slug" varchar(100)
+  "code" varchar(20)
+
+  Indexes {
+    (code, id)
+    slug [unique, name: "posts_slug"]
+    (user_id, id) [name: "POSTS_USER"]
+  }
+}
