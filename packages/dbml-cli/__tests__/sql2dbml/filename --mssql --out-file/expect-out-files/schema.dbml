@@ -1,9 +1,9 @@
 Table "UserMaster" {
-  "UserMasterKey" "BIGINT IDENTITY(1,1)" [not null]
+  "UserMasterKey" BIGINT [not null, increment]
 }
 
 Table "CodeDef" {
-  "CdKey" "BIGINT IDENTITY(1,1)" [not null]
+  "CdKey" BIGINT [not null, increment]
   "Category" NVARCHAR(50) [not null]
   "Description" NVARCHAR(100)
   "Code" NVARCHAR(50) [not null]
