@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { aggregateSettingList } from '@/core/utils/validate';
-import { getOwn } from '@/core/utils/record';
+import { getOwnedProp } from '@/core/utils/object';
 import { ElementDeclarationNode } from '@/core/types/nodes';
 import type { Database } from '@/core/types/schemaJson';
 import { interpret, parse } from '@tests/utils';
@@ -81,8 +81,8 @@ describe('[example] setting and metadata names that are Object.prototype keys', 
     const settings = aggregateSettingList(table.attributeList).getValue();
 
     expect(Object.keys(settings).sort()).toEqual(['__proto__', 'constructor']);
-    expect(getOwn(settings, 'constructor')).toHaveLength(2);
-    expect(getOwn(settings, '__proto__')).toHaveLength(1);
+    expect(getOwnedProp(settings, 'constructor')).toHaveLength(2);
+    expect(getOwnedProp(settings, '__proto__')).toHaveLength(1);
   });
 
   test.each(PROTOTYPE_NAMES)('an arch element keyword %s is reported like any unknown keyword', (name) => {

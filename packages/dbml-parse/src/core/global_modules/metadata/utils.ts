@@ -8,7 +8,7 @@ import type {
 import { ElementDeclarationNode, type SyntaxNode } from '@/core/types/nodes';
 import { NodeSymbol, MetadataElementMetadata, NodeMetadata } from '@/core/types/symbol';
 import { isElementNode, isExpressionAVariableNode } from '@/core/utils/validate';
-import { getOwn } from '@/core/utils/record';
+import { getOwnedProp } from '@/core/utils/object';
 import { getProgramSymbol } from '../utils';
 
 /**
@@ -111,7 +111,7 @@ export function attachCustomMetadata<T extends MetadataTarget> (
   if (!blocks.length) return;
 
   // Blocks are already parsed against their target kind's fields, so a later block's (valid) entry simply overrides an earlier one
-  // This map and `mergedMetadata` are null-prototype: keys are user-written (see `@/core/utils/record`)
+  // This map and `mergedMetadata` are null-prototype: keys are user-written (see `@/core/utils/object`)
   const lowerKeyMap: Record<string, { originalKey: string; entry: CustomMetadataValue }> = Object.create(null);
   for (const block of blocks) {
     for (const [originalKey, entry] of Object.entries(block)) {
@@ -126,7 +126,7 @@ export function attachCustomMetadata<T extends MetadataTarget> (
   }
 
   Object.entries(lowerKeyMap).forEach(([lowerCaseKey, { originalKey, entry }]) => {
-    const field = getOwn(fieldsRegistry, lowerCaseKey);
+    const field = getOwnedProp(fieldsRegistry, lowerCaseKey);
     if (field) field.assign(targetElement, entry.value, entry.token);
     else mergedMetadata[lowerCaseKey] = { originalKey, entry };
   });

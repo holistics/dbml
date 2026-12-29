@@ -12,7 +12,7 @@ import { isValidName } from '@/core/utils/validate';
 import { getMetadataTargetKind, MetadataTargetLabel } from '@/core/types/symbol';
 import { METADATA_FIELDS_BY_KIND } from '@/core/global_modules/metadata/registries';
 import { extractMetadataValue, invalidMetadataValueError } from '@/core/utils/interpret';
-import { getOwn } from '@/core/utils/record';
+import { getOwnedProp } from '@/core/utils/object';
 
 export default class MetadataValidator {
   constructor (private compiler: Compiler, private declarationNode: ElementDeclarationNode) {}
@@ -103,7 +103,7 @@ export default class MetadataValidator {
   }
 
   private validateSubElements (subs: ElementDeclarationNode[]): CompileError[] {
-    // Null-prototype: keys are user-written (see `@/core/utils/record`)
+    // Null-prototype: keys are user-written (see `@/core/utils/object`)
     const keyValuesMap: Record<string, ElementDeclarationNode[]> = Object.create(null);
     const targetKind = getMetadataTargetKind(this.declarationNode);
 
@@ -126,7 +126,7 @@ export default class MetadataValidator {
       keyValuesMap[key].push(sub);
 
       // If a key matches a builtin setting for the target element, validate with the element's specs
-      const builtinSpecs = targetKind ? getOwn(METADATA_FIELDS_BY_KIND[targetKind], key) : undefined;
+      const builtinSpecs = targetKind ? getOwnedProp(METADATA_FIELDS_BY_KIND[targetKind], key) : undefined;
       if (builtinSpecs) {
         if (builtinSpecs.parse(sub.body?.callee) === undefined) {
           return [

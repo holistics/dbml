@@ -6,7 +6,7 @@ import {
 import { GROUP_METADATA_FIELDS, NODE_METADATA_FIELDS } from '@/core/global_modules/metadata/registries';
 import { extractMetadataValue, extractHexColor, invalidMetadataValueError } from '@/core/utils/interpret';
 import { isAccessExpression } from '@/core/utils/validate';
-import { getOwn } from '@/core/utils/record';
+import { getOwnedProp } from '@/core/utils/object';
 import { AttributeNode } from '@/core/types/nodes';
 import { CompileError, CompileErrorCode } from '@/core/types/errors';
 import { PASS_THROUGH, type PassThrough } from '@/core/types/module';
@@ -36,7 +36,7 @@ function propertyErrors (declaration: ElementDeclarationNode, sort: 'node' | 'gr
       }
       seen.add(key);
     }
-    const field = getOwn(fields, key);
+    const field = getOwnedProp(fields, key);
     if (field ? field.parse(entry.value) !== undefined : extractMetadataValue(entry.value) !== undefined) continue;
     const errorNode = entry.value ?? entry.node;
     errors.push(field

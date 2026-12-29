@@ -10,7 +10,7 @@ import {
 import Report from '@/core/types/report';
 import type { CustomMetadata } from '@/core/types/schemaJson';
 import { extractMetadataValue, getTokenPosition } from '@/core/utils/interpret';
-import { getOwn, setOwn } from '@/core/utils/record';
+import { getOwnedProp, setOwnedProp } from '@/core/utils/object';
 import { getMetadataTargetKind } from '@/core/types/symbol';
 import { METADATA_FIELDS_BY_KIND } from './registries';
 
@@ -53,7 +53,7 @@ export default class MetadataInterpreter {
       if (!valueNode) continue;
 
       // An invalid value is dropped so it never overrides a valid one when blocks are merged
-      const field = getOwn(registry, key.toLowerCase());
+      const field = getOwnedProp(registry, key.toLowerCase());
       const token = getTokenPosition(stmt);
       if (field) {
         const value = field.parse(valueNode);
@@ -63,7 +63,7 @@ export default class MetadataInterpreter {
       }
 
       const parsed = extractMetadataValue(valueNode);
-      if (parsed) setOwn(this.values, key, { ...parsed, token });
+      if (parsed) setOwnedProp(this.values, key, { ...parsed, token });
     }
 
     return [];
