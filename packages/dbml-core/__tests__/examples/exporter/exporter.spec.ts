@@ -427,3 +427,121 @@ describe("@dbml/core - exporter quotes names in DBML", () => {
     expect(schema.tables[0].checks[0].name).toBe("it's");
   });
 });
+
+describe("@dbml/core - exporter escapes the names of DBML elements", () => {
+  test("escapes quotes and backslashes in table, column, ref and table group names", () => {
+    const exported = exporter.export(`
+Table "a\\"b" {
+  "c\\"d" int [pk]
+  "e\\\\f" int
+}
+Table "s\\"1"."t" {
+  "id" int
+}
+Ref "r\\"1": "s\\"1"."t"."id" > "a\\"b"."c\\"d"
+TableGroup "g\\"1" {
+  "a\\"b"
+}
+`, "dbml");
+
+    expect(exported).toBe(`Table "a\\"b" {
+  "c\\"d" int [pk]
+  "e\\\\f" int
+}
+
+TableGroup "g\\"1" {
+  "a\\"b"
+}
+
+Ref "r\\"1":"a\\"b"."c\\"d" < "s\\"1"."t"."id"
+
+Table "s\\"1"."t" {
+  "id" int
+}
+`);
+
+    const db = new Parser().parse(exported, "dbmlv2");
+    const publicSchema = db.schemas.find((schema) => schema.name === "public")!;
+    expect(publicSchema.tables[0].name).toBe('a"b');
+    expect(publicSchema.tables[0].fields.map((field) => field.name)).toEqual(['c"d', "e\\f"]);
+    expect(publicSchema.refs[0].name).toBe('r"1');
+    expect(publicSchema.tableGroups[0].name).toBe('g"1');
+    expect(db.schemas.map((schema) => schema.name)).toEqual(["public", 's"1']);
+    expect(exporter.export(exported, "dbml")).toBe(exported);
+  });
+
+  test("escapes quotes in the project name and in enum names", () => {
+    const exported = exporter.export(`
+Project "p\\"1" {
+  database_type: 'PostgreSQL'
+}
+Enum "e\\"1" {
+  "x"
+}
+`, "dbml");
+
+    const db = new Parser().parse(exported, "dbmlv2");
+    expect(db.name).toBe('p"1');
+    expect(db.schemas[0].enums[0].name).toBe('e"1');
+  });
+
+  test("escapes quotes in dep endpoints and metadata targets", () => {
+    const exported = exporter.export(`
+Table "a\\"b" {
+  "c\\"d" int
+}
+Table t {
+  id int
+}
+Dep: "a\\"b"."c\\"d" -> t.id
+Metadata Table "a\\"b" {
+  owner: 'x'
+}
+Metadata Column "a\\"b"."c\\"d" {
+  owner: 'y'
+}
+`, "dbml");
+
+    expect(exported).toBe(`Table "a\\"b" {
+  "c\\"d" int
+}
+
+Table "t" {
+  "id" int
+}
+
+Dep: "a\\"b"."c\\"d" -> "t"."id"
+
+Metadata Table "a\\"b" {
+  owner: 'x'
+}
+
+Metadata Column "a\\"b"."c\\"d" {
+  owner: 'y'
+}
+`);
+  });
+
+  test("quotes sticky note names only when they need it", () => {
+    const exported = exporter.export(`
+Note "my note" {
+  'one'
+}
+Note plain {
+  'two'
+}
+`, "dbml");
+
+    expect(exported).toBe(`Note "my note" {
+  'one'
+}
+
+Note plain {
+  'two'
+}
+`);
+
+    const db = new Parser().parse(exported, "dbmlv2");
+    expect(db.notes.map((note) => note.name)).toEqual(["my note", "plain"]);
+  });
+});
