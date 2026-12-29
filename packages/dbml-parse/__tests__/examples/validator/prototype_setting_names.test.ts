@@ -8,68 +8,222 @@ import { interpret, parse } from '@tests/utils';
 // Names that are Object.prototype keys must behave like any other custom name
 const PROTOTYPE_NAMES = ['constructor', '__proto__'];
 
-const ARCH_HEADER = [
-  '---',
-  'diagram_type: arch',
-  '---',
-].join('\n');
-
-// Each case: a function that builds DBML with the key inserted, and optionally
-// how to find the element that holds the key in the interpreted output
-const CASES: [string, (k: string) => string, ((db: Database) => Record<string, unknown>)?, ('metadata' | 'settings')?][] = [
-  ['column setting, no value',        (k) => lines('Table t {', `  id int [${k}]`, '}')],
-  ['column setting',                  (k) => lines('Table t {', `  id int [${k}: 'x']`, '}'), (db) => db.tables[0].fields[0]],
-  ['table setting, no value',         (k) => lines(`Table t [${k}] {`, '  id int', '}')],
-  ['table setting',                   (k) => lines(`Table t [${k}: 'x'] {`, '  id int', '}'), (db) => db.tables[0]],
-  ['tablegroup setting',              (k) => lines('Table t { id int }', `TableGroup g [${k}: 'x'] {`, '  t', '}'), (db) => db.tableGroups[0]],
-  ['ref setting',                     (k) => lines('Table a { id int }', 'Table b { id int }', `Ref: a.id > b.id [${k}: 'x']`), (db) => db.refs[0]],
-  ['dep setting',                     (k) => lines('Table a { id int }', 'Table b { id int }', `Dep p [${k}: 'x'] {`, '  a -> b', '}'), (db) => db.deps[0]],
-  ['note setting',                    (k) => lines(`Note n [${k}: 'x'] {`, "  'hi'", '}'), (db) => db.notes[0]],
-  ['enum element setting',            (k) => lines('Enum e {', `  a [${k}: 'x']`, '}')],
-  ['index setting',                   (k) => lines('Table t {', '  id int', '  indexes {', `    id [${k}: 'x']`, '  }', '}')],
-  ['table partial setting',           (k) => lines(`TablePartial p [${k}: 'x'] {`, '  id int', '}', 'Table t {', '  ~p', '}')],
-  ['table partial column setting',    (k) => lines('TablePartial p {', `  id int [${k}: 'x']`, '}', 'Table t {', '  ~p', '}'), (db) => db.tablePartials[0].fields[0]],
-  ['Metadata Table',                  (k) => lines('Table t { id int }', 'Metadata Table t {', `  ${k}: 'x'`, '}'), (db) => db.tables[0]],
-  ['Metadata Column',                 (k) => lines('Table t { id int }', 'Metadata Column t.id {', `  ${k}: 'x'`, '}'), (db) => db.tables[0].fields[0]],
-  ['Metadata Ref',                    (k) => lines('Table a { id int }', 'Table b { id int }', 'Ref r: a.id > b.id', 'Metadata Ref r {', `  ${k}: 'x'`, '}'), (db) => db.refs[0]],
-  ['Metadata Dep',                    (k) => lines('Table a { id int }', 'Table b { id int }', 'Dep p {', '  a -> b', '}', 'Metadata Dep p {', `  ${k}: 'x'`, '}'), (db) => db.deps[0]],
-  ['arch node setting',               (k) => lines(ARCH_HEADER, `Server api [${k}: 'x']`), (db) => db.nodes![0]],
-  ['arch group setting',              (k) => lines(ARCH_HEADER, 'Server api', `Group g [${k}: 'x'] { api }`), (db) => db.groups![0]],
-  ['arch Metadata block',             (k) => lines(ARCH_HEADER, 'Server api', 'Metadata api {', `  ${k}: 'x'`, '}'), (db) => db.nodes![0]],
-  ['arch link setting',               (k) => lines(ARCH_HEADER, 'Server a', 'Server b', `Link: a > b [${k}: 'x']`), (db) => db.links![0], 'settings'],
-];
-
-function lines (...parts: string[]): string {
-  return parts.join('\n');
-}
+const ARCH_HEADER = `---
+diagram_type: arch
+---`;
 
 function collectErrors (source: string) {
   return interpret(source).getErrors().map((e) => ({ code: e.code, diagnostic: e.diagnostic }));
 }
 
-function extractEntryWithoutToken (holder: Record<string, unknown>, property: string, key: string) {
-  const entry = (holder[property] as Record<string, unknown>)[key];
-  return typeof entry === 'object' ? { value: (entry as Record<string, unknown>).value, type: (entry as Record<string, unknown>).type } : entry;
+function expectSameDiagnostics (makeInput: (k: string) => string, name: string) {
+  const expected = collectErrors(makeInput('foo'))
+    .map((d) => ({ ...d, diagnostic: d.diagnostic.replace("'foo'", `'${name}'`) }));
+  expect(collectErrors(makeInput(name))).toEqual(expected);
+}
+
+function expectOwnMetadata (makeInput: (k: string) => string, getHolder: (db: Database) => Record<string, unknown>, name: string, property = 'metadata') {
+  const fooHolder = getHolder(interpret(makeInput('foo')).getValue() as Database);
+  const nameHolder = getHolder(interpret(makeInput(name)).getValue() as Database);
+
+  expect(Object.prototype.hasOwnProperty.call(nameHolder[property], name)).toBe(true);
+  expect(Object.keys(nameHolder[property] as object)).toEqual([name]);
+  expect(Object.getPrototypeOf(nameHolder[property])).toBe(Object.prototype);
+  expect(Object.keys(nameHolder)).toEqual(Object.keys(fooHolder));
 }
 
 describe('[example] setting and metadata names that are Object.prototype keys', () => {
   describe.each(PROTOTYPE_NAMES)('%s', (name) => {
-    test.each(CASES)('%s', (_, makeInput, getHolder, property = 'metadata') => {
-      const expected = collectErrors(makeInput('foo'))
-        .map((d) => ({ ...d, diagnostic: d.diagnostic.replace("'foo'", `'${name}'`) }));
+    test('column setting without value', () => {
+      const makeInput = (k: string) => `Table t {
+  id int [${k}]
+}`;
+      expectSameDiagnostics(makeInput, name);
+    });
 
-      expect(collectErrors(makeInput(name))).toEqual(expected);
+    test('column setting with value', () => {
+      const makeInput = (k: string) => `Table t {
+  id int [${k}: 'x']
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.tables[0].fields[0], name);
+    });
 
-      if (!getHolder) return;
-      const fooHolder = getHolder(interpret(makeInput('foo')).getValue() as Database);
-      const nameHolder = getHolder(interpret(makeInput(name)).getValue() as Database);
+    test('table setting without value', () => {
+      const makeInput = (k: string) => `Table t [${k}] {
+  id int
+}`;
+      expectSameDiagnostics(makeInput, name);
+    });
 
-      expect(Object.prototype.hasOwnProperty.call(nameHolder[property], name)).toBe(true);
-      expect(Object.keys(nameHolder[property] as object)).toEqual([name]);
-      expect(extractEntryWithoutToken(nameHolder, property, name)).toEqual(extractEntryWithoutToken(fooHolder, property, 'foo'));
-      expect(Object.getPrototypeOf(nameHolder[property])).toBe(Object.prototype);
+    test('table setting with value', () => {
+      const makeInput = (k: string) => `Table t [${k}: 'x'] {
+  id int
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.tables[0], name);
+    });
 
-      expect(Object.keys(nameHolder)).toEqual(Object.keys(fooHolder));
+    test('tablegroup setting', () => {
+      const makeInput = (k: string) => `Table t { id int }
+TableGroup g [${k}: 'x'] {
+  t
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.tableGroups[0], name);
+    });
+
+    test('ref setting', () => {
+      const makeInput = (k: string) => `Table a { id int }
+Table b { id int }
+Ref: a.id > b.id [${k}: 'x']`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.refs[0], name);
+    });
+
+    test('dep setting', () => {
+      const makeInput = (k: string) => `Table a { id int }
+Table b { id int }
+Dep p [${k}: 'x'] {
+  a -> b
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.deps[0], name);
+    });
+
+    test('note setting', () => {
+      const makeInput = (k: string) => `Note n [${k}: 'x'] {
+  'hi'
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.notes[0], name);
+    });
+
+    test('enum element setting', () => {
+      const makeInput = (k: string) => `Enum e {
+  a [${k}: 'x']
+}`;
+      expectSameDiagnostics(makeInput, name);
+    });
+
+    test('index setting', () => {
+      const makeInput = (k: string) => `Table t {
+  id int
+  indexes {
+    id [${k}: 'x']
+  }
+}`;
+      expectSameDiagnostics(makeInput, name);
+    });
+
+    test('table partial setting', () => {
+      const makeInput = (k: string) => `TablePartial p [${k}: 'x'] {
+  id int
+}
+Table t {
+  ~p
+}`;
+      expectSameDiagnostics(makeInput, name);
+    });
+
+    test('table partial column setting', () => {
+      const makeInput = (k: string) => `TablePartial p {
+  id int [${k}: 'x']
+}
+Table t {
+  ~p
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.tablePartials[0].fields[0], name);
+    });
+
+    test('Metadata Table', () => {
+      const makeInput = (k: string) => `Table t { id int }
+Metadata Table t {
+  ${k}: 'x'
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.tables[0], name);
+    });
+
+    test('Metadata Column', () => {
+      const makeInput = (k: string) => `Table t { id int }
+Metadata Column t.id {
+  ${k}: 'x'
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.tables[0].fields[0], name);
+    });
+
+    test('Metadata Ref', () => {
+      const makeInput = (k: string) => `Table a { id int }
+Table b { id int }
+Ref r: a.id > b.id
+Metadata Ref r {
+  ${k}: 'x'
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.refs[0], name);
+    });
+
+    test('Metadata Dep', () => {
+      const makeInput = (k: string) => `Table a { id int }
+Table b { id int }
+Dep p {
+  a -> b
+}
+Metadata Dep p {
+  ${k}: 'x'
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.deps[0], name);
+    });
+
+    test('arch node setting', () => {
+      const makeInput = (k: string) => `${ARCH_HEADER}
+Server api [${k}: 'x']`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.nodes![0], name);
+    });
+
+    test('arch group setting', () => {
+      const makeInput = (k: string) => `${ARCH_HEADER}
+Server api
+Group g [${k}: 'x'] { api }`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.groups![0], name);
+    });
+
+    test('arch Metadata block', () => {
+      const makeInput = (k: string) => `${ARCH_HEADER}
+Server api
+Metadata api {
+  ${k}: 'x'
+}`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.nodes![0], name);
+    });
+
+    test('arch link setting', () => {
+      const makeInput = (k: string) => `${ARCH_HEADER}
+Server a
+Server b
+Link: a > b [${k}: 'x']`;
+      expectSameDiagnostics(makeInput, name);
+      expectOwnMetadata(makeInput, (db) => db.links![0], name, 'settings');
+    });
+
+    test('custom Project field', () => {
+      const makeInput = (key: string) => `Project p {
+  ${key}: 'x'
+}`;
+      const foo = interpret(makeInput('foo')).getValue()!.project as Record<string, unknown>;
+      const project = interpret(makeInput(name)).getValue()!.project as Record<string, unknown>;
+
+      expectSameDiagnostics(makeInput, name);
+      expect(Object.prototype.hasOwnProperty.call(project, name)).toBe(true);
+      expect(project[name]).toEqual(foo.foo);
+      expect(Object.getPrototypeOf(project)).toBe(Object.prototype);
     });
   });
 
@@ -86,36 +240,23 @@ describe('[example] setting and metadata names that are Object.prototype keys', 
     expect(getOwnedProp(settings, '__proto__')).toHaveLength(1);
   });
 
-  test.each(PROTOTYPE_NAMES)('an arch element keyword %s is reported like any unknown keyword', (name) => {
-    const expected = collectErrors(lines(ARCH_HEADER, 'Foo api'))
-      .map((d) => ({ ...d, diagnostic: d.diagnostic.replaceAll('Foo', name) }));
+  test.each(PROTOTYPE_NAMES)('arch element keyword %s is reported like any unknown keyword', (name) => {
+    const expected = collectErrors(`${ARCH_HEADER}
+Foo api`).map((d) => ({ ...d, diagnostic: d.diagnostic.replaceAll('Foo', name) }));
 
     expect(expected).not.toEqual([]);
-    expect(collectErrors(lines(ARCH_HEADER, `${name} api`))).toEqual(expected);
-  });
-
-  test.each(PROTOTYPE_NAMES)('a custom Project field %s is stored like any custom field', (name) => {
-    const makeProjectField = (key: string) => `Project p {
-  ${key}: 'x'
-}`;
-    const foo = interpret(makeProjectField('foo')).getValue()!.project as Record<string, unknown>;
-    const project = interpret(makeProjectField(name)).getValue()!.project as Record<string, unknown>;
-
-    expect(collectErrors(makeProjectField(name))).toEqual(collectErrors(makeProjectField('foo')));
-    expect(Object.prototype.hasOwnProperty.call(project, name)).toBe(true);
-    expect(project[name]).toEqual(foo.foo);
-    expect(Object.getPrototypeOf(project)).toBe(Object.prototype);
+    expect(collectErrors(`${ARCH_HEADER}
+${name} api`)).toEqual(expected);
   });
 
   test('a later Metadata block overrides inline metadata for a prototype-named key', () => {
-    const input = `Table t [constructor: 'a', __proto__: 'b'] {
+    const db = interpret(`Table t [constructor: 'a', __proto__: 'b'] {
   id int
 }
 Metadata Table t {
   constructor: 'c'
   __proto__: 'd'
-}`;
-    const db = interpret(input).getValue() as Database;
+}`).getValue() as Database;
 
     const metadata = db.tables[0].metadata!;
     const valueOf = (key: string) => metadata[key].value;
