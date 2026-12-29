@@ -22,7 +22,7 @@ function expectMatchingErrors (actual: string, expected: string, name: string) {
   expect(collectErrors(actual)).toEqual(expectedErrors);
 }
 
-function expectOwnEntry (holder: Record<string, unknown>, name: string, property = 'metadata') {
+function expectOwnEntry (holder: any, name: string, property = 'metadata') {
   expect(Object.prototype.hasOwnProperty.call(holder[property], name)).toBe(true);
   expect(Object.keys(holder[property] as object)).toEqual([name]);
   expect(Object.getPrototypeOf(holder[property])).toBe(Object.prototype);
