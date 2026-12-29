@@ -1,0 +1,19 @@
+# Plumber configuration: the built-in checks, with these changes only.
+version: "2.0"
+extends: plumber:default
+github:
+  controls:
+    githubActionMustComeFromAuthorizedSources:
+      includePlumberDefaults: true
+      trustedGithubActions:
+        - marocchino/sticky-pull-request-comment
+        - iamazeem/setup-oracle-instant-client-action
+    # The old release/vX.Y.Z branches have no protection rule and the tags no
+    # ruleset (https://getplumber.io/docs/cli/issues/ISSUE-501 and ISSUE-510).
+    # Delete the two blocks below once a branch ruleset on release/* and a tag
+    # ruleset exist in Settings > Rules.
+    branchMustBeProtected:
+      namePatterns:
+        - master
+    tagMustBeProtected:
+      enabled: false
