@@ -508,3 +508,35 @@ Dep: b -> a [run mode: 'nightly']
   });
   expect(excludeMetadataValueToken(deps[1].metadata)).toEqual({ 'run mode': { value: 'nightly', type: 'string' } });
 });
+
+// Setting names that are also Object.prototype keys must be handled like any other custom name (`foo`)
+describe('@dbml/core - setting names that are Object.prototype keys', () => {
+  const diagnosticsOf = (dbml: string): string[] => {
+    try {
+      parse(dbml);
+    } catch (error: any) {
+      expect(error).not.toBeInstanceOf(TypeError);
+      return error.diags.map((diag: { message: string }) => diag.message);
+    }
+    return [];
+  };
+
+  test.each(['constructor', '__proto__'])('%s', (name) => {
+    const bare = (key: string) => `Table t {\n  id int [${key}]\n}\n`;
+    expect(diagnosticsOf(bare(name))).toEqual(diagnosticsOf(bare('foo')).map((m) => m.replace("'foo'", `'${name}'`)));
+
+    const database = parse(`Table t [${name}: 'a'] {\n  id int [${name}: 'b']\n}\n`);
+    const table = database.schemas[0].tables[0];
+    expect(excludeMetadataValueToken(table.metadata)).toEqual({ [name]: { value: 'a', type: 'string' } });
+    expect(excludeMetadataValueToken(table.fields[0].metadata)).toEqual({ [name]: { value: 'b', type: 'string' } });
+    expect(Object.getPrototypeOf(table.metadata)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(table.fields[0].metadata)).toBe(Object.prototype);
+
+    const normalized = database.normalize();
+    expect(Object.keys(Object.values(normalized.tables)[0].metadata)).toEqual([name]);
+
+    const exported = exporter.export(`Table t [${name}: 'a'] {\n  id int [${name}: 'b']\n}\n`, 'dbml');
+    expect(exported).toContain(`Metadata Table "t" {\n  ${name}: 'a'\n}`);
+    expect(exported).toContain(`Metadata Column "t"."id" {\n  ${name}: 'b'\n}`);
+  });
+});

@@ -16,6 +16,7 @@ import { ElementSymbol, type NodeSymbol, SymbolKind } from '@/core/types/symbol'
 import { ArchMetadataElementMetadata, LinkMetadata, type NodeMetadata } from '@/core/types/symbol/metadata';
 import { isExpressionAVariableNode } from '@/core/utils/validate';
 import { extractMetadataValue, invalidMetadataValueError } from '@/core/utils/interpret';
+import { getOwn } from '@/core/utils/record';
 import type { MetadataFieldRegistry } from '../metadata/utils';
 import type { GlobalModule } from '../types';
 import {
@@ -96,7 +97,7 @@ function metadataValueErrors (declaration: ElementDeclarationNode, fields: Metad
     const [first] = row instanceof ElementDeclarationNode ? getArchNodeBody(row) : [];
     if (!key || !first) continue;
     const value = getArchNodeField(first)?.callee ?? first;
-    const field = fields[key.toLowerCase()];
+    const field = getOwn(fields, key.toLowerCase());
     if (field ? field.parse(value) !== undefined : extractMetadataValue(value) !== undefined) continue;
     errors.push(field
       ? new CompileError(CompileErrorCode.ARCH_BAD_PROPERTY, field.message, value)

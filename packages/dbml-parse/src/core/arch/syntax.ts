@@ -17,6 +17,7 @@ import {
 import { SyntaxTokenKind } from '@/core/types/tokens';
 import { getArchRoleName as roleName } from '@/core/arch';
 import type { ArchSettingValue, ArchSettings } from '@/core/types/schemaJson';
+import { getOwn, setOwn } from '@/core/utils/record';
 
 // What a top-level declaration in an architecture file is, from its first word
 export type ArchSort =
@@ -51,7 +52,7 @@ export function archSort (node: SyntaxNode): ArchSort | undefined {
   if (!isTopLevel(node)) return undefined;
   const word = node.type!.value.toLowerCase();
   if (word === 'note') return undefined;
-  return SORT_BY_WORD[word] ?? 'node';
+  return getOwn(SORT_BY_WORD, word) ?? 'node';
 }
 
 export const isTopLevelNote = (node: SyntaxNode): boolean =>
@@ -158,8 +159,7 @@ export function extractArchNodeSettings (
     if (!(attribute instanceof AttributeNode)) continue;
     const key = getArchNodeName(attribute.name)?.toLowerCase();
     if (!key || ARCH_INLINE_LINK_KEYS.has(key)) continue;
-    out[key] =
-      attribute.value === undefined ? true : (valueOf(attribute.value) ?? true);
+    setOwn(out, key, attribute.value === undefined ? true : (valueOf(attribute.value) ?? true));
   }
   return out;
 }

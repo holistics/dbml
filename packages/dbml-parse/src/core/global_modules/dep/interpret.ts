@@ -16,6 +16,7 @@ import type {
 import { DepMetadata, type Filepath } from '@/core/types';
 import type Compiler from '@/compiler';
 import { extractLegacyMetadataValue, getTokenPosition } from '@/core/utils/interpret';
+import { getOwn, setOwn } from '@/core/utils/record';
 import Report from '@/core/types/report';
 import { attachCustomMetadata } from '../metadata/utils';
 import { DEP_METADATA_FIELDS } from '../metadata/registries';
@@ -151,7 +152,7 @@ export class DepInterpreter {
 
   // Builtin fields (color, note) are assigned onto the dep, every other key is custom metadata. Invalid values are skipped (reported at validate phase)
   private consumeSetting (name: string, valueNode: SyntaxNode | undefined, token: TokenPosition, metadata: CustomMetadata): void {
-    const field = DEP_METADATA_FIELDS[name.toLowerCase() as keyof typeof DEP_METADATA_FIELDS];
+    const field = getOwn(DEP_METADATA_FIELDS, name.toLowerCase());
     if (field) {
       const value = field.parse(valueNode);
       if (value !== undefined) field.assign(this.dep, value as never, token);
@@ -159,6 +160,6 @@ export class DepInterpreter {
     }
 
     const value = extractLegacyMetadataValue(valueNode, valueNode && this.compiler.getSource(valueNode.filepath));
-    if (value !== undefined) metadata[name] = { ...value, token };
+    if (value !== undefined) setOwn(metadata, name, { ...value, token });
   }
 }

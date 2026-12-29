@@ -21,6 +21,7 @@ import {
 import { extractNumber, getNumberTextFromExpression } from './numbers';
 import { NONE_COLOR } from '@/constants';
 import { SettingName } from '../types';
+import { getOwn, setOwn } from './record';
 import type { MetadataFieldRegistry, MetadataTarget } from '@/core/global_modules/metadata/utils';
 
 export function getTokenPosition (node: SyntaxNode): TokenPosition {
@@ -214,7 +215,7 @@ export function extractCustomInlineMetadata (settingMap: Settings, builtinSettin
     if (builtins.has(name.toLowerCase())) continue;
     const attr = attrs[0];
     const value = extractMetadataValue(attr.value);
-    if (value !== undefined) values[name] = { ...value, token: getTokenPosition(attr) };
+    if (value !== undefined) setOwn(values, name, { ...value, token: getTokenPosition(attr) });
   }
 
   return values;
@@ -236,7 +237,7 @@ export function assignInlineMetadata<T extends MetadataTarget> (
 
   for (const [name, attrs] of Object.entries(settingMap)) {
     const attr = attrs[0];
-    const field = registry[name];
+    const field = getOwn(registry, name);
     if (field) {
       const value = field.parse(attr.value);
       if (value !== undefined) field.assign(element, value, getTokenPosition(attr));
@@ -244,7 +245,7 @@ export function assignInlineMetadata<T extends MetadataTarget> (
     }
 
     const value = extractMetadataValue(attr.value);
-    if (value !== undefined) metadata[name] = { ...value, token: getTokenPosition(attr) };
+    if (value !== undefined) setOwn(metadata, name, { ...value, token: getTokenPosition(attr) });
   }
 
   element.metadata = metadata;

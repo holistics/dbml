@@ -14,6 +14,7 @@ import type {
 import type { Filepath } from '@/core/types/filepath';
 import { extractQuotedStringToken } from '@/core/utils/expression';
 import { extractElementName, getTokenPosition, normalizeNote } from '@/core/utils/interpret';
+import { setOwn } from '@/core/utils/record';
 import { ElementKind } from '@/core/types';
 
 export class ProjectInterpreter {
@@ -107,7 +108,7 @@ export class ProjectInterpreter {
           return report.getErrors();
         }
         default: {
-          (this.project as Record<string, unknown>)[sub.type!.value.toLowerCase()] = extractQuotedStringToken((sub.body as FunctionApplicationNode).callee);
+          setOwn(this.project as Record<string, unknown>, sub.type!.value.toLowerCase(), extractQuotedStringToken((sub.body as FunctionApplicationNode).callee));
 
           return [];
         }
