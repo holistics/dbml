@@ -5,10 +5,10 @@ CREATE TABLE "orders" (
   "created_at" timestamp
 );
 
-CREATE INDEX ON "orders" ("created_at" DESC);
+CREATE INDEX "orders_index_1" ON "orders" ("created_at" DESC);
 
 CREATE INDEX "orders_customer_recent" ON "orders" ("customer_id", "created_at" DESC);
 
-CREATE UNIQUE INDEX ON "orders" ("status" DESC, "id");
+CREATE UNIQUE INDEX "orders_index_3" ON "orders" ("status" DESC, "id");
 
-CREATE INDEX ON "orders" (lower(status) DESC);
+CREATE INDEX "orders_index_4" ON "orders" (lower(status) DESC);

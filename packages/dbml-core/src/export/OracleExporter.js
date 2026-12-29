@@ -477,9 +477,8 @@ class OracleExporter {
 
       line += ' INDEX';
 
-      if (index.name) {
-        line += ` ${escapeObjectName(index.name, 'oracle')}`;
-      }
+      // Oracle requires an index name. It must be unique across tables, and the index id is.
+      line += ` ${escapeObjectName(index.name || `${table.name}_index_${indexId}`, 'oracle')}`;
 
       const tableName = this.buildTableNameWithSchema(model, schema, table);
       line += ` ON ${tableName}`;
