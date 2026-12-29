@@ -3,12 +3,13 @@ import { DEFAULT_SCHEMA_NAME } from '@/constants';
 import type { RecordValue } from '@/core/types/schemaJson';
 import type { TableRecord } from '@/core/types/schemaJson';
 import type { ColumnSymbol } from '@/core/types/symbol';
+import { getOwnedProp, setOwnedProp } from '@/core/utils/object';
 
 // Convert positional TableRecord rows to keyed rows (column name -> value)
 export function toKeyedRows (record: TableRecord): Record<string, RecordValue>[] {
   return record.values.map((row) => {
     const keyed: Record<string, RecordValue> = {};
-    record.columns.forEach((col, i) => { keyed[col] = row[i]; });
+    record.columns.forEach((col, i) => { setOwnedProp(keyed, col, row[i]); });
     return keyed;
   });
 }
@@ -24,7 +25,7 @@ export function extractKeyValueWithDefault (
 ): string {
   return columns.map((col) => {
     const name = col.name ?? '';
-    const value = row[name]?.value;
+    const value = getOwnedProp(row, name)?.value;
 
     if (value === null || value === undefined) {
       const dbdefault = col.default(compiler);
@@ -44,7 +45,7 @@ export function hasNullWithoutDefaultInKey (
 ): boolean {
   return columns.some((col) => {
     const name = col.name ?? '';
-    const value = row[name]?.value;
+    const value = getOwnedProp(row, name)?.value;
 
     if (value === null || value === undefined) {
       const dbdefault = col.default(compiler);
@@ -92,7 +93,8 @@ export function formatValues (
 ): string {
   const values = columns.map((col) => {
     const name = col.name ?? '';
-    const value = row[name] !== undefined ? row[name].value : col.default(compiler)?.value;
+    const entry = getOwnedProp(row, name);
+    const value = entry !== undefined ? entry.value : col.default(compiler)?.value;
     return JSON.stringify(value);
   }).join(', ');
   return columns.length === 1 ? values : `(${values})`;
@@ -104,7 +106,7 @@ export function getDiagnosticAnchorValues (
   row: Record<string, RecordValue>,
   columnNames: string[],
 ): RecordValue[] {
-  const present = columnNames.filter((col) => row[col]).map((col) => row[col]);
+  const present = columnNames.map((col) => getOwnedProp(row, col)).filter((v): v is RecordValue => v !== undefined);
   return present.length > 0 ? present : Object.values(row).filter(Boolean);
 }
 

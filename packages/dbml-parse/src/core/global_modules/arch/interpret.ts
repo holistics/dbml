@@ -40,6 +40,7 @@ import {
 } from '@/core/types/symbol/metadata';
 import { extractMetadataValue, getTokenPosition } from '@/core/utils/interpret';
 import { isExpressionAVariableNode } from '@/core/utils/validate';
+import { getOwnedProp, setOwnedProp } from '@/core/utils/object';
 import {
   type MetadataFieldRegistry,
   attachCustomMetadata,
@@ -85,7 +86,7 @@ function applyProperties (
   const metadata = new Map<string, [string, CustomMetadataValue]>();
   for (const entry of entries) {
     const token = getTokenPosition(entry.node);
-    const field = fields[entry.key.toLowerCase()];
+    const field = getOwnedProp(fields, entry.key.toLowerCase());
     if (field) {
       const value = field.parse(entry.value);
       if (value !== undefined) field.assign(element, value, token);
@@ -294,16 +295,16 @@ export function interpretArchMetadata (
     seen.add(key.toLowerCase());
     const node = getArchNodeField(first)?.callee ?? first;
     const token = getTokenPosition(row);
-    const field = fields[key.toLowerCase()];
+    const field = getOwnedProp(fields, key.toLowerCase());
     const parsed = field
       ? field.parse(node)
       : extractMetadataValue(node)?.value;
     if (parsed === undefined) continue;
-    values[key] = {
+    setOwnedProp(values, key, {
       value: parsed,
       type: field ? field.type : extractMetadataValue(node)!.type,
       token,
-    };
+    });
   }
   return new Report(values);
 }

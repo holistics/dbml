@@ -8,6 +8,7 @@ import type {
 import { ElementDeclarationNode, type SyntaxNode } from '@/core/types/nodes';
 import { NodeSymbol, MetadataElementMetadata, NodeMetadata } from '@/core/types/symbol';
 import { isElementNode, isExpressionAVariableNode } from '@/core/utils/validate';
+import { getOwnedProp } from '@/core/utils/object';
 import { getProgramSymbol } from '../utils';
 
 /**
@@ -110,7 +111,8 @@ export function attachCustomMetadata<T extends MetadataTarget> (
   if (!blocks.length) return;
 
   // Blocks are already parsed against their target kind's fields, so a later block's (valid) entry simply overrides an earlier one
-  const lowerKeyMap: Record<string, { originalKey: string; entry: CustomMetadataValue }> = {};
+  // This map and `mergedMetadata` are null-prototype: keys are user-written (see `@/core/utils/object`)
+  const lowerKeyMap: Record<string, { originalKey: string; entry: CustomMetadataValue }> = Object.create(null);
   for (const block of blocks) {
     for (const [originalKey, entry] of Object.entries(block)) {
       lowerKeyMap[originalKey.toLowerCase()] = { originalKey, entry };
@@ -118,12 +120,13 @@ export function attachCustomMetadata<T extends MetadataTarget> (
   }
 
   // Start value is inline metadata (interpreted at element interpreter), then metadata in custom block override keys with same lowercase value
-  const mergedMetadata: Record<string, { originalKey: string; entry: CustomMetadataValue }> = targetElement.metadata
-    ? Object.fromEntries(Object.entries(targetElement.metadata).map(([originalKey, entry]) => [originalKey.toLowerCase(), { originalKey, entry }]))
-    : {};
+  const mergedMetadata: Record<string, { originalKey: string; entry: CustomMetadataValue }> = Object.create(null);
+  for (const [originalKey, entry] of Object.entries<CustomMetadataValue>(targetElement.metadata ?? {})) {
+    mergedMetadata[originalKey.toLowerCase()] = { originalKey, entry };
+  }
 
   Object.entries(lowerKeyMap).forEach(([lowerCaseKey, { originalKey, entry }]) => {
-    const field = fieldsRegistry[lowerCaseKey];
+    const field = getOwnedProp(fieldsRegistry, lowerCaseKey);
     if (field) field.assign(targetElement, entry.value, entry.token);
     else mergedMetadata[lowerCaseKey] = { originalKey, entry };
   });
