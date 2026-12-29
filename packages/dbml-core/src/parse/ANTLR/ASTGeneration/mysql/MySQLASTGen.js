@@ -40,6 +40,8 @@ const ALTER_KIND = {
   ADD_PK: 'add_pk',
   ADD_FK: 'add_fk',
   ADD_CHECK: 'add_check',
+  ADD_INDEX: 'add_index',
+  DROP_INDEX: 'drop_index',
 };
 
 const INDEX_OPTION_KIND = {
@@ -324,6 +326,8 @@ export default class MySQLASTGen extends MySQLParserVisitor {
       ctx.alterTable().accept(this);
     } else if (ctx.createIndex()) {
       ctx.createIndex().accept(this);
+    } else if (ctx.dropIndex()) {
+      ctx.dropIndex().accept(this);
     }
   }
 
@@ -1130,6 +1134,11 @@ export default class MySQLASTGen extends MySQLParserVisitor {
         ?.map((spec) => spec.accept(this))
         .filter((spec) => spec?.kind) || [];
 
+    // MySQL can drop an index and add another one with the same name in one statement
+    alterSpecs
+      .filter((alter) => alter.kind === ALTER_KIND.DROP_INDEX)
+      .forEach((alter) => this.removeIndex(table, alter.value));
+
     alterSpecs.forEach((alter) => {
       if (alter.kind === ALTER_KIND.ADD_PK) {
         /** @type {Index} */
@@ -1151,6 +1160,15 @@ export default class MySQLASTGen extends MySQLParserVisitor {
         this.data.refs.push(ref);
       } else if (alter.kind === ALTER_KIND.ADD_CHECK) {
         table.checks.push(alter.value);
+      } else if (alter.kind === ALTER_KIND.ADD_INDEX) {
+        /** @type {Index} */
+        const index = alter.value;
+
+        // ADD COLUMN and RENAME COLUMN are not supported, so the column of an index can be missing
+        const hasAllColumns = index.columns.every(
+          (c) => c.type !== CONSTRAINT_TYPE.COLUMN || table.fields.some((f) => f.name === c.value),
+        );
+        if (hasAllColumns) table.indexes.push(index);
       }
       return null;
     });
@@ -1158,7 +1176,42 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
   // alterSpecification: for full rules breakdown check MySqlParser.g4 line 660.
   // The list below only containt alterSpecification rules that we will supported (should have same behaviors as the legacy parser):
-  // alterByAddPrimaryKey | alterByAddForeignKey
+  // alterByAddIndex | alterByAddPrimaryKey | alterByAddUniqueKey | alterByAddSpecialIndex | alterByAddForeignKey | alterByAddCheckTableConstraint | alterByDropIndex
+
+  // ADD indexFormat = (INDEX | KEY) uid? indexType? indexColumnNames indexOption*
+  visitAlterByAddIndex (ctx) {
+    return {
+      kind: ALTER_KIND.ADD_INDEX,
+      value: this.visitSimpleIndexDeclaration(ctx).value,
+    };
+  }
+
+  // ADD (CONSTRAINT name = uid?)? UNIQUE indexFormat = (INDEX | KEY)? indexName = uid? indexType? indexColumnNames indexOption*
+  visitAlterByAddUniqueKey (ctx) {
+    const index = this.visitUniqueKeyTableConstraint(ctx).value;
+    index.name = index.name || ctx.indexName?.accept(this);
+
+    return {
+      kind: ALTER_KIND.ADD_INDEX,
+      value: index,
+    };
+  }
+
+  // ADD keyType = (FULLTEXT | SPATIAL) indexFormat = (INDEX | KEY)? uid? indexColumnNames indexOption*
+  visitAlterByAddSpecialIndex (ctx) {
+    return {
+      kind: ALTER_KIND.ADD_INDEX,
+      value: this.visitSpecialIndexDeclaration(ctx).value,
+    };
+  }
+
+  // DROP indexFormat = (INDEX | KEY) uid
+  visitAlterByDropIndex (ctx) {
+    return {
+      kind: ALTER_KIND.DROP_INDEX,
+      value: ctx.uid().accept(this),
+    };
+  }
 
   // ADD (CONSTRAINT name = uid?)? PRIMARY KEY index = uid? indexType? indexColumnNames indexOption*
   visitAlterByAddPrimaryKey (ctx) {
@@ -1248,6 +1301,29 @@ export default class MySQLASTGen extends MySQLParserVisitor {
     });
 
     table.indexes.push(index);
+  }
+
+  // DROP INDEX intimeAction = (ONLINE | OFFLINE)? uid ON tableName
+  // (ALGORITHM '='? algType = (DEFAULT | INPLACE | COPY) | LOCK '='? lockType = (DEFAULT | NONE | SHARED | EXCLUSIVE))*
+  visitDropIndex (ctx) {
+    const { tableName, schemaName } = getTableNames(ctx.tableName().accept(this));
+
+    const table = this.findTable(schemaName, tableName);
+    if (table) this.removeIndex(table, ctx.uid().accept(this));
+  }
+
+  removeIndex (table, name) {
+    // MySQL names an unnamed index after its first column
+    const isSameName = (other) => other.toLowerCase() === name.toLowerCase();
+
+    const field = table.fields.find((f) => f.unique && isSameName(f.name));
+    if (field) {
+      field.unique = false;
+      return;
+    }
+
+    const position = table.indexes.findIndex((i) => !i.pk && isSameName(i.name || i.columns[0].value));
+    if (position !== -1) table.indexes.splice(position, 1);
   }
 
   // dmlStatement

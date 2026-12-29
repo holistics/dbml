@@ -1237,16 +1237,6 @@
       ],
       "indexes": [
         {
-          "name": "idx_lower_email",
-          "unique": false,
-          "columns": [
-            {
-              "type": "expression",
-              "value": "(LOWER(email))"
-            }
-          ]
-        },
-        {
           "name": "idx_upper_name",
           "unique": false,
           "columns": [
@@ -1290,7 +1280,26 @@
           "checks": []
         }
       ],
-      "indexes": [],
+      "indexes": [
+        {
+          "name": "idx_lower",
+          "columns": [
+            {
+              "type": "expression",
+              "value": "(LOWER(data))"
+            }
+          ]
+        },
+        {
+          "name": "idx_trim",
+          "columns": [
+            {
+              "type": "expression",
+              "value": "(TRIM(data))"
+            }
+          ]
+        }
+      ],
       "checks": []
     },
     {

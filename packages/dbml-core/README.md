@@ -182,7 +182,7 @@ For more detailed documentation on each SQL parser, see the individual parser RE
 | - `DEFAULT` | ✗ | ✗ | ✓ | ✓ | ✗ |
 | - `NOT NULL` | ✗ | ✗ | ✗ | ✓ | ✗ |
 | - `CHECK` | ✓ | ✓ | ✓ | ✓ | — |
-| - `UNIQUE` | ✓ | ✗ | ✓ | ✓ | ✓ |
+| - `UNIQUE` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | - `PRIMARY KEY` | ✓ | ✓ | ✓ | ✓ | ✗ |
 | - `FOREIGN KEY` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **DROP CONSTRAINT** | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -207,6 +207,6 @@ For more detailed documentation on each SQL parser, see the individual parser RE
 | Feature | PostgreSQL | MySQL | MSSQL | Oracle | Snowflake |
 |---------|------------|-------|-------|--------|-----------|
 | `DROP TABLE` | ✗ | ✗ | ✗ | ✗ | ✗ |
-| `DROP INDEX` | ✗ | ✗ | ✗ | ✗ | — |
+| `DROP INDEX` | ✗ | ✓ | ✗ | ✗ | — |
 | `ALTER INDEX` | ✗ | — | ✗ | ✗ | — |
 | `CREATE VIEW` | ✗ | ✗ | ✗ | ✗ | ✗ |
