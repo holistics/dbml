@@ -1,0 +1,13 @@
+Enum job_status {
+  created
+  "in progress"
+  done
+}
+
+Table jobs {
+  id int [pk]
+  status job_status [default: 'created']
+  previous_status job_status [not null, default: 'in progress']
+  next_status job_status [not null]
+  last_status job_status
+}
