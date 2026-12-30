@@ -1,0 +1,35 @@
+Table "customers" {
+  "id" int [pk]
+}
+
+Table "orders" {
+  "id" int [pk]
+  "total" int
+  "legacy_customer" int
+  "customer_id" int
+  "parent_id" int
+  "status" varchar(20) [check: `status <> ''`, default: 'new', note: 'Set by the shop']
+  "note" text
+
+  Indexes {
+    total [name: "orders_total"]
+    status [name: "orders_new_status"]
+  }
+}
+
+Table "regions" {
+  "name" text
+}
+
+Table "shops" {
+  "id" int [pk]
+  "region_id" int
+}
+
+Ref "orders_customer":"customers"."id" ?<? "orders"."customer_id"
+
+Ref:"orders"."id" ?<? "orders"."parent_id" [delete: cascade]
+
+Records orders(id, total, legacy_customer) {
+  1, 100, null
+}

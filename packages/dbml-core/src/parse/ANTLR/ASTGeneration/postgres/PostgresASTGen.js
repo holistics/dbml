@@ -26,6 +26,7 @@ const isPostgresCommentToken = (token) =>
 
 const COMMAND_KIND = {
   REF: 'ref',
+  DROP_COLUMN: 'drop_column',
 };
 
 const COMMENT_OBJECT_TYPE = {
@@ -956,6 +957,26 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
               cmd.value.endpoints[0].schemaName = schemaName;
               this.data.refs.push(cmd.value);
               break;
+            case TABLE_CONSTRAINT_KIND.FIELD: {
+              const table = findTable(this.data.tables, schemaName, tableName);
+              const { field, inline_refs: inlineRefs } = cmd.value;
+              // ADD COLUMN IF NOT EXISTS keeps the column that is already there
+              if (!table || table.fields.some((f) => f.name === field.name)) break;
+
+              kind = cmd.kind;
+              table.fields.push(field);
+              inlineRefs.forEach((inlineRef) => {
+                inlineRef.endpoints[0].tableName = tableName;
+                inlineRef.endpoints[0].schemaName = schemaName;
+                inlineRef.endpoints[0].fieldNames = [field.name];
+                this.data.refs.push(inlineRef);
+              });
+              break;
+            }
+            case COMMAND_KIND.DROP_COLUMN:
+              kind = cmd.kind;
+              this.dropColumn(schemaName, tableName, cmd.value);
+              break;
             case TABLE_CONSTRAINT_KIND.CHECK: {
               const table = findTable(this.data.tables, schemaName, tableName);
               if (!table) break;
@@ -1009,6 +1030,32 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
     }
   }
 
+  // PostgreSQL also drops the indexes and foreign keys that use the column
+  dropColumn (schemaName, tableName, columnName) {
+    const table = findTable(this.data.tables, schemaName, tableName);
+    const dropped = table?.fields.find((f) => f.name === columnName);
+    if (!dropped) return;
+
+    const isInTable = (element) => findTable([table], element.schemaName, element.tableName);
+    const usesColumn = (index) => index.columns.some(
+      (c) => c.type !== CONSTRAINT_TYPE.EXPRESSION && c.value === columnName,
+    );
+    const isPk = dropped.pk || table.indexes.some((index) => index.pk && usesColumn(index));
+
+    table.fields = table.fields.filter((f) => f !== dropped);
+    table.indexes = table.indexes.filter((index) => !usesColumn(index));
+    // REFERENCES without a column list points to the primary key
+    this.data.refs = this.data.refs.filter(
+      (ref) => !ref.endpoints.some((e) => isInTable(e) && (e.fieldNames?.includes(columnName) ?? isPk)),
+    );
+    this.data.records.filter(isInTable).forEach((record) => {
+      const position = record.columns.indexOf(columnName);
+      if (position === -1) return;
+      record.columns.splice(position, 1);
+      record.values.forEach((row) => row.splice(position, 1));
+    });
+  }
+
   // alter_table_cmd (COMMA alter_table_cmd)*
   visitAlter_table_cmds (ctx) {
     return ctx.alter_table_cmd().map((a) => a.accept(this));
@@ -1019,6 +1066,12 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
     if (ctx.tableconstraint()) {
       const constraint = ctx.tableconstraint().accept(this);
       return constraint;
+    }
+
+    if (ctx.ADD_P() && ctx.columnDef()) return ctx.columnDef().accept(this);
+
+    if (ctx.DROP() && ctx.colid().length === 1 && !ctx.ALTER()) {
+      return { kind: COMMAND_KIND.DROP_COLUMN, value: ctx.colid(0).accept(this) };
     }
   }
 
