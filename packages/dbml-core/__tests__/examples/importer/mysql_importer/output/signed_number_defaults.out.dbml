@@ -1,0 +1,12 @@
+Table "readings" {
+  "id" int [pk]
+  "floor" int [not null, default: -5]
+  "offset_value" decimal(5,2) [default: -1.50]
+  "gain" int [default: 3]
+  "scale" float [default: -1.5e3]
+  "ratio" float [default: -0.5]
+  "lowest" bigint [default: `-9223372036854775808`]
+  "wrapped" int [default: `-5`]
+  "flags" int [default: `~1`]
+  "label" varchar(10) [default: '-5']
+}
