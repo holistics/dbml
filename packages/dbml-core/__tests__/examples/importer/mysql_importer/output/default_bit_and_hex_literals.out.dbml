@@ -1,0 +1,8 @@
+Table "users" {
+  "id" int [pk, not null, increment]
+  "is_active" bit(1) [not null, default: 1]
+  "flags" bit(8) [default: 15, note: 'feature flags']
+  "token" binary(2) [default: `x'00ff'`]
+  "mask" int [default: `0x1F`]
+  "code" varchar(10) [default: 'b']
+}

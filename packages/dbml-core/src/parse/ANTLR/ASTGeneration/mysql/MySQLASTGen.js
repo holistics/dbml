@@ -781,6 +781,12 @@ export default class MySQLASTGen extends MySQLParserVisitor {
         };
       }
 
+      if (ctx.constant().BIT_STRING()) {
+        // b'101' -> 5. DBML reads numbers as doubles, so longer literals would be rounded
+        const bits = BigInt(`0b${ctx.getText().slice(2, -1)}`);
+        if (bits <= Number.MAX_SAFE_INTEGER) return { value: bits.toString(), type: DATA_TYPE.NUMBER };
+      }
+
       const { value, type } = ctx.constant().accept(this);
 
       return {

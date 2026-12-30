@@ -100,9 +100,15 @@ class DbmlExporter {
           let value = 'default: ';
           switch (field.dbdefault.type) {
             case 'boolean':
-            case 'number':
               value += `${field.dbdefault.value}`;
               break;
+
+            case 'number': {
+              const number = `${field.dbdefault.value}`;
+              // DBML has no hexadecimal numbers, so 0x1F and x'1F' are written as expressions
+              value += /^(0x|x')/i.test(number) ? `\`${number}\`` : number;
+              break;
+            }
 
             case 'string': {
               const raw = String(field.dbdefault.value);
