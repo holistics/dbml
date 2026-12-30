@@ -1,0 +1,6 @@
+Table "counters" {
+  "id" NUMBER(19) [pk]
+  "highest" NUMBER(19) [default: 9223372036854775807]
+  "ratio" NUMBER(30,20) [default: 0.12345678901234567890]
+  "small" NUMBER(19) [default: 5]
+}

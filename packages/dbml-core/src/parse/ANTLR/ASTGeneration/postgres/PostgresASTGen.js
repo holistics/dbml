@@ -835,7 +835,7 @@ export default class PostgresASTGen extends PostgreSQLParserVisitor {
 
   // Integral | BinaryIntegral | OctalIntegral | HexadecimalIntegral
   visitIconst (ctx) {
-    return Number(ctx.getText()).toString();
+    return BigInt(ctx.getText()).toString();
   }
 
   // CREATE unique_? INDEX concurrently_? (if_not_exists_? index_name_)? ON relation_expr access_method_clause? OPEN_PAREN index_params CLOSE_PAREN include_? nulls_distinct? reloptions_? opttablespace? where_clause?

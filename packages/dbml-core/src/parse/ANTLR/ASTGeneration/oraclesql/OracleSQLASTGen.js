@@ -1188,9 +1188,11 @@ export default class OracleSqlASTGen extends OracleSqlParserVisitor {
       };
     }
     if (ctx.APPROXIMATE_NUM_LIT() || ctx.UNSIGNED_INTEGER()) {
+      const number = value.replace(/^\./, '0.').replace(/[fd]$/i, '');
       return {
         type: DATA_TYPE.NUMBER,
-        value: parseFloat(value),
+        // A JS number would round a long number, so it is kept as text
+        value: number.length > 15 ? number : parseFloat(number),
       };
     }
     if (ctx.column_name()) {

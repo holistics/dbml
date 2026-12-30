@@ -1,0 +1,6 @@
+Table "counters" {
+  "id" bigint [pk]
+  "highest" bigint [default: 9223372036854775807]
+  "ratio" decimal(30,20) [default: 0.12345678901234567890]
+  "small" bigint [default: 5]
+}
