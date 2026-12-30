@@ -362,17 +362,17 @@ class SqlServerExporter {
         case 'table': {
           line += '@name = N\'Table_Description\',\n';
           line += `@value = ${MssqlASTGen.quoteString(table.note)},\n`;
-          line += `@level0type = N'Schema', @level0name = '${shouldPrintSchema(schema, model) ? `${schema.name}` : 'dbo'}',\n`;
-          line += `@level1type = N'Table',  @level1name = '${table.name}';\n`;
+          line += `@level0type = N'Schema', @level0name = ${MssqlASTGen.quoteString(shouldPrintSchema(schema, model) ? schema.name : 'dbo')},\n`;
+          line += `@level1type = N'Table',  @level1name = ${MssqlASTGen.quoteString(table.name)};\n`;
           break;
         }
         case 'column': {
           const field = model.fields[comment.fieldId];
           line += '@name = N\'Column_Description\',\n';
           line += `@value = ${MssqlASTGen.quoteString(field.note)},\n`;
-          line += `@level0type = N'Schema', @level0name = '${shouldPrintSchema(schema, model) ? `${schema.name}` : 'dbo'}',\n`;
-          line += `@level1type = N'Table',  @level1name = '${table.name}',\n`;
-          line += `@level2type = N'Column', @level2name = '${field.name}';\n`;
+          line += `@level0type = N'Schema', @level0name = ${MssqlASTGen.quoteString(shouldPrintSchema(schema, model) ? schema.name : 'dbo')},\n`;
+          line += `@level1type = N'Table',  @level1name = ${MssqlASTGen.quoteString(table.name)},\n`;
+          line += `@level2type = N'Column', @level2name = ${MssqlASTGen.quoteString(field.name)};\n`;
           break;
         }
         default:

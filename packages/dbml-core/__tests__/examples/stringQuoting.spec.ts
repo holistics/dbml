@@ -5,6 +5,8 @@ import MssqlASTGen from '../../src/parse/ANTLR/ASTGeneration/mssql/MssqlASTGen';
 import OracleSqlASTGen from '../../src/parse/ANTLR/ASTGeneration/oraclesql/OracleSQLASTGen';
 import SnowflakeASTGen from '../../src/parse/ANTLR/ASTGeneration/snowflake/SnowflakeASTGen';
 import { escapeString } from '@dbml/parse';
+import exporter from '../../src/export';
+import importer from '../../src/import';
 
 
 describe('MySQLASTGen.quoteString / unquoteString', () => {
@@ -142,8 +144,35 @@ describe('MssqlASTGen.quoteString / unquoteString', () => {
     expect(MssqlASTGen.unquoteString("N'Don''t'")).toBe("Don't");
   });
 
+  test('N prefix is added only when there are non-ASCII characters', () => {
+    expect(MssqlASTGen.quoteString('日本')).toBe("N'日本'");
+    expect(MssqlASTGen.quoteString('café')).toBe("N'café'");
+    expect(MssqlASTGen.quoteString('😀')).toBe("N'😀'");
+    expect(MssqlASTGen.quoteString("L'été")).toBe("N'L''été'");
+    expect(MssqlASTGen.quoteString('tab\tline\n~')).toBe("'tab\tline\n~'");
+  });
+
+  test('non-ASCII strings survive an export and import', () => {
+    const dbml = `Table "users" [note: '日本'] {
+  "name" nvarchar(20) [default: 'L\\'été', note: '😀']
+}`;
+    const imported = importer.import(exporter.export(dbml, 'mssql'), 'mssql');
+    expect(imported).toContain("[default: 'L\\'été', note: '😀']");
+    expect(imported).toContain("Note: '日本'");
+  });
+
+  test('imported N strings keep the prefix when exported again', () => {
+    const sql = `CREATE TABLE [t] ([a] nvarchar(20) DEFAULT N'abc', [b] nvarchar(20) DEFAULT N'日本');
+GO
+INSERT INTO [t] ([a], [b]) VALUES (N'abc', N'日本');`;
+    const dbml = importer.import(sql, 'mssql');
+    expect(dbml).toContain('"a" nvarchar(20) [default: `N\'abc\'`]');
+    expect(dbml).toContain('"b" nvarchar(20) [default: \'日本\']');
+    expect(exporter.export(dbml, 'mssql')).toContain("(N'abc', N'日本')");
+  });
+
   test('round-trip: unquoteString(quoteString(x)) === x', () => {
-    const cases = ['', 'hello', "Don't panic", "a''b"];
+    const cases = ['', 'hello', "Don't panic", "a''b", "L'été 日本"];
     for (const input of cases) {
       expect(MssqlASTGen.unquoteString(MssqlASTGen.quoteString(input))).toBe(input);
     }
