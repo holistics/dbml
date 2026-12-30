@@ -116,7 +116,8 @@ export function parseIsoDatetime (value: string): {
     }
 
     // Parse normalized ISO8601 string using luxon
-    const datetime = DateTime.fromISO(normalizedValue, { setZone: true });
+    // A value without timezone is read as UTC, so that the machine timezone cannot shift it
+    const datetime = DateTime.fromISO(normalizedValue, { zone: 'utc', setZone: true });
 
     // Check if the date is valid
     if (!datetime.isValid) {
@@ -144,7 +145,7 @@ export function formatDatetimeForOracle (datetime: DateTime, hasTimezone: boolea
   }
 
   // Format without timezone: YYYY-MM-DD HH24:MI:SS.FF3
-  // Convert to UTC when no timezone is present
-  const formatted = datetime.toUTC().toFormat('yyyy-MM-dd HH:mm:ss.SSS');
+  // Keep the date and time as written when no timezone is present
+  const formatted = datetime.toFormat('yyyy-MM-dd HH:mm:ss.SSS');
   return formatted;
 }
