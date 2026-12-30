@@ -787,6 +787,24 @@ describe('[example] interpreter', () => {
       expect(field.dbdefault?.value).toBe(0);
     });
 
+    test('should keep long numbers in defaults exact', () => {
+      const db = interpret(`Table t {
+        max bigint [default: 9223372036854775807]
+        min bigint [default: -9223372036854775808]
+        ratio decimal(30, 20) [default: 0.12345678901234567890]
+        safe bigint [default: -1234567890123456]
+        price decimal(5, 2) [default: 1.50]
+      }`).getValue()!;
+
+      expect(db.tables[0].fields.map((f) => f.dbdefault?.value)).toEqual([
+        '9223372036854775807',
+        '-9223372036854775808',
+        '0.12345678901234567890',
+        -1234567890123456,
+        1.5,
+      ]);
+    });
+
     test('should interpret default with null', () => {
       const db = interpret('Table t { optional varchar [default: null] }').getValue()!;
       const field = db.tables[0].fields[0];
