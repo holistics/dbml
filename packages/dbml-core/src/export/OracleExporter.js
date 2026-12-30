@@ -128,6 +128,7 @@ class OracleExporter {
       const fieldName = escapeObjectName(field.name, 'oracle');
 
       let line = fieldName;
+      let enumCheck = '';
 
       if (field.enumId) {
         const _enum = model.enums[field.enumId];
@@ -138,7 +139,8 @@ class OracleExporter {
         });
 
         const enumString = enumValues.join(', ');
-        line += ` nvarchar2(255) CHECK (${fieldName} IN (${enumString}))`;
+        line += ' nvarchar2(255)';
+        enumCheck = ` CHECK (${fieldName} IN (${enumString}))`;
       } else {
         line += ` ${field.type.type_name}`;
       }
@@ -171,6 +173,8 @@ class OracleExporter {
           }
         }
       }
+
+      line += enumCheck;
 
       if (cloneField.unique) {
         line += ' UNIQUE';
