@@ -775,6 +775,19 @@ export default class MySQLASTGen extends MySQLParserVisitor {
 
     if (ctx.constant()) {
       if (ctx.unaryOperator()) {
+        const operator = ctx.unaryOperator().getText();
+        const number = ctx.constant().getText().replace(/^\./, '0.');
+
+        // A signed number is a literal. As an expression it would be exported
+        // in parentheses, which MySQL only accepts from 8.0.13.
+        // Longer numbers stay expressions, as DBML numbers would round them.
+        if (['-', '+'].includes(operator) && /^[\d.]{1,15}(e[+-]?\d+)?$/i.test(number)) {
+          return {
+            value: operator === '-' ? `-${number}` : number,
+            type: DATA_TYPE.NUMBER,
+          };
+        }
+
         return {
           value: ctx.getText(),
           type: DATA_TYPE.EXPRESSION,
