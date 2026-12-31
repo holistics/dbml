@@ -290,4 +290,12 @@ export const communityProjects: EcosystemItem[] = [
     author: 'Scafoldr',
     categories: ['from-dbml'],
   },
+  {
+    name: 'NormalForm Draw',
+    description:
+      'Browser diagram editor that imports DBML and SQL DDL tables alongside system diagrams and exports SVG, PNG, or PDF.',
+    href: 'https://www.normalform.io/draw',
+    author: 'NormalForm',
+    categories: ['from-dbml'],
+  },
 ];
