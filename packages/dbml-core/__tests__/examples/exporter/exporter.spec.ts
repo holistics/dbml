@@ -545,3 +545,66 @@ Note plain {
     expect(db.notes.map((note) => note.name)).toEqual(["my note", "plain"]);
   });
 });
+
+describe("@dbml/core - oracle exporter many-to-many unique table names", () => {
+  test("avoids duplicate CREATE TABLE when junction table name already exists", () => {
+    const input = `
+Table users {
+  id int [pk]
+}
+
+Table products {
+  id int [pk]
+}
+
+Table users_products {
+  id int [pk]
+}
+
+Ref: users.id <> products.id
+`.trim();
+
+    const exported = exporter.export(input, "oracle");
+    expect(exported.match(/CREATE TABLE "users_products" \(/g)?.length).toBe(1);
+    expect(exported).toContain('CREATE TABLE "users_products(1)" (');
+    expect(exported).toContain('ALTER TABLE "users_products(1)" ADD FOREIGN KEY ("users_id") REFERENCES "users" ("id")');
+    expect(exported).toContain('ALTER TABLE "users_products(1)" ADD FOREIGN KEY ("products_id") REFERENCES "products" ("id")');
+  });
+
+  test("tracks unique junction table names per schema", () => {
+    const input = `
+Table "s1"."users" {
+  id int [pk]
+  alt_id int [unique]
+}
+
+Table "s1"."products" {
+  id int [pk]
+}
+
+Table "s1"."users_products" {
+  id int [pk]
+}
+
+Ref: "s1"."users"."id" <> "s1"."products"."id"
+Ref: "s1"."users"."alt_id" <> "s1"."products"."id"
+
+Table "s2"."users" {
+  id int [pk]
+}
+
+Table "s2"."products" {
+  id int [pk]
+}
+
+Ref: "s2"."users"."id" <> "s2"."products"."id"
+`.trim();
+
+    const exported = exporter.export(input, "oracle");
+    expect(exported.match(/CREATE TABLE "s1"\."users_products" \(/g)?.length).toBe(1);
+    expect(exported).toContain('CREATE TABLE "s1"."users_products(1)" (');
+    expect(exported).toContain('CREATE TABLE "s1"."users_products(2)" (');
+    expect(exported).toContain('CREATE TABLE "s2"."users_products" (');
+    expect(exported).not.toContain('CREATE TABLE "s2"."users_products(1)" (');
+  });
+});
