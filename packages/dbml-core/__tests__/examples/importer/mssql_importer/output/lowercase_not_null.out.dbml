@@ -1,0 +1,14 @@
+Table "users" {
+  "id" int [pk, not null]
+  "email" nvarchar(255) [not null]
+  "nickname" nvarchar(50)
+  "age" int [not null]
+}
+
+Table "posts" {
+  "id" int [pk, not null]
+  "user_id" int [not null]
+  "title" nvarchar(200) [not null]
+}
+
+Ref:"users"."id" <? "posts"."user_id"
