@@ -75,6 +75,10 @@ declare class Table extends Element {
             pk: string;
             note: string;
         }[];
+        checks: {
+            name: string;
+            expression: string;
+        }[];
         name: string;
         alias: string;
         note: string;
@@ -102,6 +106,10 @@ declare class Table extends Element {
             unique: boolean;
             pk: string;
             note: string;
+        }[];
+        checks: {
+            name: string;
+            expression: string;
         }[];
     };
     exportChildIds(): {
