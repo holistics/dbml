@@ -2,6 +2,7 @@ import program from 'commander';
 import projectInfo from '../../package.json';
 import connectionHandler from './connector';
 import exportHandler from './export';
+import formatHandler from './format';
 import importHandler from './import';
 
 function showHelp (args: string[]) {
@@ -96,7 +97,22 @@ function db2dbml (args: string[]) {
   connectionHandler(program);
 }
 
+function dbmlfmt (args: string[]) {
+  program.version(projectInfo.version);
+
+  program
+    .usage('[options] <files...>')
+    .option('-w, --write', 'write the formatted content back to the files')
+    .option('-c, --check', 'list the files that are not formatted and exit with code 1 if there are any');
+
+  showHelp(args);
+  program.parse(args);
+
+  formatHandler(program);
+}
+
 export {
+  dbmlfmt,
   dbml2sql,
   sql2dbml,
   db2dbml,

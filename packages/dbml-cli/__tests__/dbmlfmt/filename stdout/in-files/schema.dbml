@@ -1,0 +1,10 @@
+Table users{
+id   int [ pk,note:'key' ]  // comment
+    name varchar
+
+
+    Indexes {
+  (id,name) [unique]
+    }
+}
+Ref: posts.user_id > users.id

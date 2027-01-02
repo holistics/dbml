@@ -104,6 +104,44 @@ $ sql2dbml <path-to-sql-file>
 
 Note: The `--postgres-legacy`, `--mysql-legacy` and `mssql-legacy` options import PostgreSQL/MySQL/MSSQL to dbml using the old parsers. It's quicker but less accurate.
 
+## Format DBML files
+
+To format the indentation, spacing and blank lines of a DBML file:
+
+```bash
+$ dbmlfmt schema.dbml
+
+Table staff {
+  id int [pk]
+  name varchar
+}
+...
+```
+
+Only whitespace changes. Names, settings, notes and comments stay as you wrote them. A file with syntax errors is left alone and its errors are printed.
+
+**Update the files in place:**
+
+```bash
+$ dbmlfmt --write schema.dbml users.dbml
+  Formatted schema.dbml
+```
+
+**Check the files without changing them**, for example in CI. It exits with code 1 if a file is not formatted:
+
+```bash
+$ dbmlfmt --check schema.dbml
+  schema.dbml is not formatted
+```
+
+### Syntax Manual
+
+```bash
+$ dbmlfmt <path-to-dbml-file>...
+          [-w|--write]
+          [-c|--check]
+```
+
 ## Generate DBML directly from a database
 
 ```bash

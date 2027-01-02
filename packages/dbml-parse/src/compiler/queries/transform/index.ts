@@ -22,6 +22,7 @@ export {
   type DepSyncEdge,
   type DepEndpointRef,
 } from './syncDep';
+export { formatEdit } from './format';
 export { applyTextEdits, type TextEdit } from './applyTextEdits';
 export type {
   ElementIdentifier,
