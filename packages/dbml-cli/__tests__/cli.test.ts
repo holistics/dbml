@@ -59,4 +59,8 @@ describe('@dbml/cli', () => {
   test.each(scanDirNames(__dirname, 'db2dbml'))('db2dbml/%s', async (dirName) => {
     await runTest(path.join(__dirname, 'db2dbml', dirName), '../bin/db2dbml.js');
   }, timeout);
+
+  test.each(scanDirNames(__dirname, 'dbmlfmt'))('dbmlfmt/%s', async (dirName) => {
+    await runTest(path.join(__dirname, 'dbmlfmt', dirName), '../bin/dbmlfmt.js');
+  }, timeout);
 });

@@ -5,6 +5,10 @@ import {
   type CompilerDiagnostic,
   type ExportFormat,
 } from '@dbml/core';
+import type {
+  CompileError,
+} from '@dbml/parse';
+import chalk from 'chalk';
 import {
   reduce,
 } from 'lodash-es';
@@ -78,6 +82,19 @@ function getConnectionOpt (args: string[]): ConnectionOpt {
   }, defaultConnectionOpt);
 }
 
+function formatCompileErrors (errors: readonly CompileError[], showPath: boolean): string {
+  return `\n    ${errors
+    .map((e) => {
+      const pos = e.nodeOrToken.startPos;
+      const line = pos.line + 1;
+      const col = pos.column + 1;
+      const location = chalk.cyan(showPath ? e.filepath.relativeTo(process.cwd()) : e.filepath.basename);
+      const position = chalk.yellow(`(${line},${col})`);
+      return `${location}${position}: ${e.message}`;
+    })
+    .join('\n    ')}`;
+}
+
 function generate (
   inputPaths: string[],
   transform: (source: string) => string,
@@ -107,5 +124,6 @@ export {
   validateInputFilePaths,
   getFormatOpt,
   getConnectionOpt,
+  formatCompileErrors,
   generate,
 };
