@@ -31,6 +31,7 @@ export default function formatHandler (program: Command): void {
   const compiler = new Compiler(new NodeProjectLayout(entrypoints));
 
   entrypoints.forEach((filepath, i) => {
+    const source = fs.readFileSync(inputPaths[i], 'utf-8');
     const result = compiler.formatEdit(filepath);
     const errors = result.getErrors();
 
@@ -52,7 +53,7 @@ export default function formatHandler (program: Command): void {
       return;
     }
 
-    const formatted = applyTextEdits(fs.readFileSync(inputPaths[i], 'utf-8'), edits);
+    const formatted = applyTextEdits(source, edits);
     if (!opts.write) {
       process.stdout.write(formatted);
     } else if (edits.length > 0) {

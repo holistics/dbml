@@ -51,6 +51,12 @@ describe('dbmlfmt', () => {
     });
   });
 
+  test('--check fails when one of the files does not exist', () => {
+    write('b.dbml', FORMATTED);
+
+    expect(run('--check', 'b.dbml', 'missing.dbml').status).toBe(1);
+  });
+
   test('--write updates the files that need it', () => {
     write('a.dbml', UNFORMATTED);
     write('b.dbml', FORMATTED);

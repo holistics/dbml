@@ -32,7 +32,7 @@ function resolvePaths (paths: string | string[]): string | string[] {
 }
 
 function validateInputFilePaths (paths: string[], validatePlugin: (_path: string) => void) {
-  return paths.every((_path) => validatePlugin(_path));
+  paths.forEach((_path) => validatePlugin(_path));
 }
 
 function getFormatOpt (opts: Record<string, unknown>): ExportFormat {
