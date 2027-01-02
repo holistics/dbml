@@ -224,3 +224,31 @@ use { tablegroup main } from './source.dbml'
     expect(record!.values).toHaveLength(2);
   });
 });
+
+describe('[edge] tablegroup member listed by its schema-qualified name while the table is imported under its alias', () => {
+  const { compiler } = setupCompiler({
+    '/base.dbml': `
+Table sales.orders as O {
+  id int [pk]
+}
+
+TableGroup content {
+  sales.orders
+}
+`,
+    '/main.dbml': `
+use * from './base.dbml'
+`,
+  });
+
+  test('the member has the name of the table in the consumer', () => {
+    const db = getDatabase(compiler, '/main.dbml');
+    const { name, schemaName } = db.tables[0];
+    expect(db.tableGroups[0].tables).toEqual([{ name, schemaName }]);
+  });
+
+  test('the member keeps its qualified name in its own file', () => {
+    const db = getDatabase(compiler, '/base.dbml');
+    expect(db.tableGroups[0].tables).toEqual([{ name: 'orders', schemaName: 'sales' }]);
+  });
+});

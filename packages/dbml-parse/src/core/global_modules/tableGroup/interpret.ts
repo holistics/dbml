@@ -3,9 +3,10 @@ import {
   destructureComplexVariable,
   extractQuotedStringToken,
 } from '@/core/utils/expression';
+import { DEFAULT_SCHEMA_NAME } from '@/constants';
 import { UNHANDLED } from '@/core/types/module';
 import { SymbolKind } from '@/core/types/symbol';
-import { aggregateSettingList } from '@/core/utils/validate';
+import { aggregateSettingList, getRightmostVariable } from '@/core/utils/validate';
 import {
   CompileError,
   CompileErrorCode,
@@ -122,22 +123,26 @@ export class TableGroupInterpreter {
   private interpretFields (fields: FunctionApplicationNode[]): CompileError[] {
     const errors: CompileError[] = [];
     this.tableGroup.tables = fields.map((field) => {
-      const tableSymbol = field.callee ? this.compiler.nodeReferee(field.callee).getFiltered(UNHANDLED) : undefined;
+      const fragments = destructureComplexVariable(field.callee) ?? [];
+      if (fragments.length > 2) {
+        errors.push(new CompileError(CompileErrorCode.UNSUPPORTED, 'Nested schema is not supported', field));
+      }
+
+      // For access expressions (e.g. ecommerce.merchants), only the rightmost variable refers to the table
+      const refereeNode = field.callee && getRightmostVariable(field.callee);
+      const tableSymbol = refereeNode ? this.compiler.nodeReferee(refereeNode).getFiltered(UNHANDLED) : undefined;
       if (tableSymbol?.isKind(SymbolKind.Table)) {
         const {
           name, schema,
         } = tableSymbol.interpretedName(this.compiler, this.filepath);
         return {
           name,
-          schemaName: schema,
+          // An explicit `public.` is kept
+          schemaName: schema ?? (refereeNode === field.callee ? null : DEFAULT_SCHEMA_NAME),
         };
       }
 
       // Fallback: parse from syntax if symbol not resolved
-      const fragments = destructureComplexVariable(field.callee)!;
-      if (fragments.length > 2) {
-        errors.push(new CompileError(CompileErrorCode.UNSUPPORTED, 'Nested schema is not supported', field));
-      }
       return {
         name: fragments.pop()!,
         schemaName: fragments.join('.') || null,
