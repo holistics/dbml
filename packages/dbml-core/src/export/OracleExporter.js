@@ -370,10 +370,10 @@ class OracleExporter {
       const firstTableFieldsMap = buildJunctionFields1(refEndpoint.fieldIds, model);
       const secondTableFieldsMap = buildJunctionFields2(foreignEndpoint.fieldIds, model, firstTableFieldsMap);
 
-      const newTableName = buildUniqueTableName(refEndpointSchema, refEndpointTable.name, foreignEndpointTable.name, usedTableNameMap);
-      const tableNameSet = usedTableNameMap.get(refEndpointSchema);
+      const newTableName = buildUniqueTableName(refEndpointSchema.name, refEndpointTable.name, foreignEndpointTable.name, usedTableNameMap);
+      const tableNameSet = usedTableNameMap.get(refEndpointSchema.name);
       if (!tableNameSet) {
-        usedTableNameMap.set(refEndpointSchema, new Set([newTableName]));
+        usedTableNameMap.set(refEndpointSchema.name, new Set([newTableName]));
       } else {
         tableNameSet.add(newTableName);
       }
