@@ -126,6 +126,9 @@ class SqlServerExporter {
             line += ` DEFAULT (${field.dbdefault.value})`;
           } else if (field.dbdefault.type === 'string') {
             line += ` DEFAULT ${MssqlASTGen.quoteString(field.dbdefault.value)}`;
+          } else if (field.dbdefault.type === 'boolean') {
+            // SQL Server has no TRUE or FALSE literal, a bit column takes 1 or 0
+            line += ` DEFAULT (${String(field.dbdefault.value).toUpperCase() === 'TRUE' ? '1' : '0'})`;
           } else {
             line += ` DEFAULT (${field.dbdefault.value})`;
           }
