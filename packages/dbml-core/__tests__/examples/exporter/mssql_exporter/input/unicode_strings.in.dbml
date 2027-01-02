@@ -1,0 +1,22 @@
+Enum status {
+  "ação"
+  ok
+}
+
+Table "日本" [note: 'テーブル'] {
+  id integer [pk]
+  name varchar [default: 'café', note: "L'été"]
+  status status
+  created_on date
+}
+
+Table plain [note: 'ascii'] {
+  id integer
+}
+
+Records "日本"(id, name, status, created_on) {
+  1, '日本', 'ação', '2024-01-15'
+  2, 'L\'été 😀', 'ok', null
+  3, '', null, '2024-01-15'
+  4, 'ascii', 'ok', '2024-01-15'
+}

@@ -99,7 +99,9 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   }
 
   static quoteString (value) {
-    return `'${value.replace(/'/g, "''")}'`;
+    // Without the N prefix, SQL Server converts the string to the code page of the database and loses other characters
+    const prefix = /\P{ASCII}/u.test(value) ? 'N' : '';
+    return `${prefix}'${value.replace(/'/g, "''")}'`;
   }
 
   constructor () {
@@ -422,11 +424,13 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   visitPrimitive_constant (ctx) {
     if (ctx.STRING() || ctx.BINARY()) {
       const raw = ctx.getText();
-      if (raw.startsWith("N'")) {
+      const value = MssqlASTGen.unquoteString(raw);
+      // Keep the N prefix as written, unless quoteString adds it back on export
+      if (raw.startsWith("N'") && raw !== MssqlASTGen.quoteString(value)) {
         return { value: raw, type: DATA_TYPE.EXPRESSION };
       }
       return {
-        value: MssqlASTGen.unquoteString(raw),
+        value,
         type: DATA_TYPE.STRING,
       };
     }
