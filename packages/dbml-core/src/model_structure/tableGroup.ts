@@ -54,9 +54,11 @@ class TableGroup extends Element {
 
   processTables (rawTables: any[]) {
     rawTables.forEach((rawTable) => {
-      const table = (this.schema as any).database.findTable(rawTable.schemaName, rawTable.name);
+      // export() writes tableName, so accept it too when reading exported JSON back
+      const tableName = rawTable.name ?? rawTable.tableName;
+      const table = (this.schema as any).database.findTable(rawTable.schemaName, tableName);
       if (!table) {
-        this.error(`Table ${rawTable.schemaName ? `"${rawTable.schemaName}".` : ''}${rawTable.name} don't exist`);
+        this.error(`Table ${rawTable.schemaName ? `"${rawTable.schemaName}".` : ''}${tableName} don't exist`);
       }
       this.pushTable(table);
     });
