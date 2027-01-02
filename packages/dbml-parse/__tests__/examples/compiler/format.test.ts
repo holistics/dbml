@@ -102,6 +102,29 @@ describe('formatEdit - spacing', () => {
   });
 });
 
+describe('formatEdit - array brackets and setting lists', () => {
+  it('does not turn an array into a setting list', () => {
+    const dbml = `Table t {
+  a int/* array */[]
+}
+`;
+    expect(format(dbml)).toBe(dbml);
+  });
+
+  it('does not turn a setting list on the next line into an array', () => {
+    const dbml = `Table t \n[note: 'x']\n{
+  id int
+}
+`;
+    const formatted = format(dbml);
+    expect(formatted).toBe(`Table t \n  [note: 'x']\n{
+  id int
+}
+`);
+    expect(createCompiler(formatted).interpretFile(DEFAULT_ENTRY).getErrors()).toEqual([]);
+  });
+});
+
 describe('formatEdit - blank lines', () => {
   it('collapses runs of blank lines and drops them at the edges of a block', () => {
     const dbml = `
@@ -149,7 +172,7 @@ describe('formatEdit - kept as written', () => {
 Table a {   // trailing
     /* a block
          comment */
-  id int/* inline */[pk]
+  id int  /* inline */   [pk]
       // last
 }
 // footer`;

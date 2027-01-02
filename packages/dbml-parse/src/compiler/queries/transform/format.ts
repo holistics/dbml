@@ -41,7 +41,7 @@ export function formatEdit (this: Compiler, filepath: Filepath): Report<TextEdit
   let previous: SyntaxToken | undefined;
   let start = 0;
 
-  for (const token of tokens.flatMap(withComments)) {
+  const visit = (token: SyntaxToken, opensSettingList: boolean) => {
     const gap = source.slice(start, token.start);
     const lineBreaks = gap.split('\n').length - 1;
     const closes = CLOSING.includes(token.kind);
@@ -57,6 +57,7 @@ export function formatEdit (this: Compiler, filepath: Filepath): Report<TextEdit
 
       const keepBlankLine = lineBreaks > 1 && !closes && !(previous && OPENING.includes(previous.kind));
       newText = (previous ? eol.repeat(keepBlankLine ? 2 : 1) : '') + INDENT.repeat(lineIndent);
+      if (opensSettingList) newText = ` ${newText}`;
     } else {
       newText = spaceBetween(previous, token, gap);
     }
@@ -68,6 +69,12 @@ export function formatEdit (this: Compiler, filepath: Filepath): Report<TextEdit
 
     previous = token;
     start = contentEnd(token, source);
+  };
+
+  for (const token of tokens) {
+    // `users \n[...]` has settings and `users\n[...]` is an array, so that trailing space has to stay
+    const opensSettingList = token.kind === SyntaxTokenKind.LBRACKET && /[ \t]/.test(source[start] ?? '');
+    withComments(token).forEach((part, i) => visit(part, opensSettingList && i === 0));
   }
 
   return new Report(edits);
@@ -96,8 +103,6 @@ function isContinuation (token: SyntaxToken, enclosing: SyntaxTokenKind | undefi
 }
 
 function spaceBetween (previous: SyntaxToken, token: SyntaxToken, gap: string): string {
-  if (isComment(previous) || isComment(token)) return ' ';
-
   if (previous.kind === SyntaxTokenKind.LBRACE && token.kind === SyntaxTokenKind.RBRACE) return gap && ' ';
   if (previous.kind === SyntaxTokenKind.LBRACE || token.kind === SyntaxTokenKind.RBRACE) return ' ';
   if (OPENING.includes(previous.kind) || CLOSING.includes(token.kind)) return '';
@@ -106,7 +111,8 @@ function spaceBetween (previous: SyntaxToken, token: SyntaxToken, gap: string): 
   if (previous.kind === SyntaxTokenKind.COMMA || previous.kind === SyntaxTokenKind.COLON) return ' ';
   if (token.kind === SyntaxTokenKind.LBRACE) return ' ';
 
-  // Elsewhere a space can carry meaning (`int[]` and `int [pk]`, `- 1`), so none is added or dropped
+  // Elsewhere a space can carry meaning (`int[]` and `int [pk]`, also with a comment in between),
+  // so none is added or dropped
   return gap && ' ';
 }
 
