@@ -52,6 +52,7 @@ import {
   createRefEdit, createStickyNoteEdit, setStickyNoteTextEdit, removeStickyNoteEdit, setNoteEdit,
   syncDiagramView, syncDep, updateElementSetting, updateElementSettingEdit,
   findMetadataBlock, updateElementMetadata, updateElementMetadataEdit,
+  formatEdit,
 } from './queries/transform';
 import {
   addDoubleQuoteIfNeeded, escapeString, type EscapeStringOptions, formatTypedValue, isValidIdentifier, normalizeQualifiedName, splitQualifiedIdentifier, unescapeString, type TypedValue,
@@ -342,6 +343,7 @@ export default class Compiler {
   updateElementMetadataEdit = updateElementMetadataEdit.bind(this);
   syncDiagramView = syncDiagramView.bind(this);
   syncDep = syncDep.bind(this);
+  formatEdit = formatEdit.bind(this);
 
   // @deprecated - legacy APIs for services compatibility
   readonly token = {
