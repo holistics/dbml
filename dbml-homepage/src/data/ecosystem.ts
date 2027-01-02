@@ -290,4 +290,11 @@ export const communityProjects: EcosystemItem[] = [
     author: 'Scafoldr',
     categories: ['from-dbml'],
   },
+  {
+    name: 'StackTakt',
+    description: 'Paste DBML to draw an ER diagram, then edit tables and relationships on the canvas.',
+    href: 'https://stacktakt.com/design/',
+    author: 'StackTakt',
+    categories: ['editor'],
+  },
 ];
