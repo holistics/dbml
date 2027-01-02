@@ -1,0 +1,5 @@
+Table users {
+  id int [pk]
+  is_active bit [not null, default: true]
+  is_admin bit [default: false]
+}
