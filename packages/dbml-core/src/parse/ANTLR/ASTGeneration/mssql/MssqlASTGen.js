@@ -786,14 +786,10 @@ export default class MssqlASTGen extends TSqlParserVisitor {
   //   ;
   visitColumn_constraint (ctx) {
     if (ctx.null_notnull()) {
-      let notNull = false;
-      const nullNotnull = ctx.null_notnull().accept(this);
-
-      if (nullNotnull.includes('NOT')) notNull = true;
-
+      // Keywords are case-insensitive, so look for the NOT token instead of the text
       return {
         kind: COLUMN_CONSTRAINT_KIND.NOT_NULL,
-        value: notNull,
+        value: !!ctx.null_notnull().NOT(),
       };
     }
 
@@ -901,10 +897,6 @@ export default class MssqlASTGen extends TSqlParserVisitor {
     }
 
     return null;
-  }
-
-  visitNull_notnull (ctx) {
-    return getOriginalText(ctx);
   }
 
   // foreign_key_options
